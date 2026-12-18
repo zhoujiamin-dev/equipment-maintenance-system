@@ -133,4 +133,4 @@
 - [x] 分支 codex/agent-v2，基点 7817648。用户确认将 V2 作为 GitHub 默认版本，保留 V1 供查阅。已核对远端 main 的原始提交，并创建 v1.0.0 注释标签。git ls-remote origin 确认标签解引用为 5a44c7ea7be5190a5009bf3282e0116929f2b79d。原始 equipment_db.sql 未改动。
 - [x] backend/equipment-server/sql/demo.sql、AuthService.login、scripts 下的登录与迁移回归、README、API 和运维说明同步。早期记录中的带前缀名称仅是当时的测试信息，当前使用 README 中的 worker、admin、viewer。演示库原 ID 3、4、5 和角色保留，旧样例 1、2 仅在 V2 演示库改名停用。当前演示环境已轮换本地 JWT 签名密钥，旧会话须重新登录。
 - [x] Maven 离线 package 通过。scripts/migration_regression.py 验证六张旧表原值和新演示账号，approval_regression.py 与 role_browser_test.py 通过。逐个验证新账号登录、角色、原 ID 与设备查询，旧名和旧密码均被拒。发布前检查 Markdown 链接、历史差异和密钥，未发现本地密钥被提交。
-- [-] 已获本次发布授权，下一步以快进方式发布到 main，复核 GitHub 默认分支和 V1 标签。后续会话先检查远端状态再继续，未完成验收项仍见 P9 与 P10.2。
+- [x] 2026-12-18 用户授权发布 V2 为主版本。git push origin HEAD:refs/heads/main 通过系统代理快进到 019cf9b。git ls-remote --symref origin 核实默认 HEAD 和 main 均指向该版本，v1.0.0 仍指向原版 5a44c7e。V2 README 可直达 V1 代码、原说明和 ZIP。后续提交按 Git 记录核对，下一次会话先核实本地与远端差异。本次推送授权仅用于本次发布，未完成验收项仍见 P9 与 P10.2。
