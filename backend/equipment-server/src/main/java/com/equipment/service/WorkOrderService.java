@@ -170,6 +170,8 @@ public class WorkOrderService {
     public boolean delete(Long id) {
         WorkOrder current = getById(id);
         lock(current.getEquipmentId());
+        if (current.getRequestKey() != null && workOrderMapper.linked(id) > 0)
+            throw new BusinessException(409,"已有诊断凭据的工单不可删除");
         if (workOrderMapper.delete(checkVersion(current, null)) != 1) throw new BusinessException(409, "工单已变更");
         sync(current.getEquipmentId());
         return true;

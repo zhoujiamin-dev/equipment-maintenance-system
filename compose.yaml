@@ -13,7 +13,8 @@ services:
       - ./backend/equipment-server/sql/001_orders.sql:/docker-entrypoint-initdb.d/01.sql:ro
       - ./backend/equipment-server/sql/002_tools.sql:/docker-entrypoint-initdb.d/02.sql:ro
       - ./backend/equipment-server/sql/003_approval.sql:/docker-entrypoint-initdb.d/03.sql:ro
-      - ./backend/equipment-server/sql/demo.sql:/docker-entrypoint-initdb.d/04.sql:ro
+      - ./backend/equipment-server/sql/004_platform.sql:/docker-entrypoint-initdb.d/04.sql:ro
+      - ./backend/equipment-server/sql/demo.sql:/docker-entrypoint-initdb.d/05.sql:ro
     networks: [business]
     healthcheck:
       test: ["CMD-SHELL","MYSQL_PWD=$$MYSQL_PASSWORD mysql -h127.0.0.1 -u equipment equipment_db -e 'SELECT id FROM order_confirmation LIMIT 1'"]

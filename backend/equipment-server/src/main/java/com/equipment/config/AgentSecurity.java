@@ -37,7 +37,7 @@ public class AgentSecurity {
                 .authorizeHttpRequests(a -> a
                     .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                     .requestMatchers("/auth/login","/health").permitAll()
-                    .requestMatchers("/mcp","/internal/draft").hasRole("AGENT")
+                    .requestMatchers("/mcp","/internal/draft","/internal/receipt").hasRole("AGENT")
                     .requestMatchers("/knowledge-vector/**", "/parts/save").hasRole("ADMIN")
                     .requestMatchers(org.springframework.http.HttpMethod.DELETE, "/**").hasRole("ADMIN")
                     .requestMatchers("/agent/stream").hasAnyRole("WORKER","ADMIN","VIEWER")
@@ -53,7 +53,7 @@ public class AgentSecurity {
                             return;
                         }
                         String role;
-                        if (path.equals("/mcp") || path.equals("/internal/draft")) {
+                        if (path.equals("/mcp") || path.equals("/internal/draft") || path.equals("/internal/receipt")) {
                             Delegation g = grants.get(Objects.toString(req.getHeader("X-Grant"), ""));
                             if (g == null || g.expires() <= System.currentTimeMillis()) { res.sendError(403); return; }
                             req.setAttribute("grant", g);

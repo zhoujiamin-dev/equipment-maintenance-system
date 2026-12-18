@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
 import java.util.List;
 import jakarta.validation.Valid;
+import com.equipment.modules.equipment.EquipmentEdit;
 @RestController
 @RequestMapping("/equipment")
 @CrossOrigin(origins = "http://localhost:5173")
@@ -36,8 +37,8 @@ public class EquipmentController {
     }
 
     @PutMapping("/update")
-    public Result<Void> update(@RequestBody @Valid Equipment equipment) {
-        equipmentService.update(equipment);
+    public Result<Void> update(@RequestBody @Valid EquipmentEdit input) {
+        equipmentService.update(input.toEntity());
         return Result.success("修改成功", null);
     }
 

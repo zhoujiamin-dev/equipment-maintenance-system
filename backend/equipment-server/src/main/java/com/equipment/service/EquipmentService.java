@@ -77,6 +77,7 @@ public class EquipmentService {
             throw new BusinessException(1005, "设备不存在，无法修改");
         }
 
+        equipment.setStatus(null);
         boolean success = equipmentMapper.updateById(equipment) > 0;
 
         if (success) cache.changed(equipment.getId());

@@ -27,7 +27,7 @@ def verify():
             names = ",".join(''+row.split()[0] for row in fields[t])
             return set(sql(f"SELECT {names} FROM {t}").splitlines())
         before = {t:snapshot(t) for t in tables}
-        for step in ("001_orders","002_tools","003_approval"):
+        for step in ("001_orders","002_tools","003_approval","004_platform"):
             sql((root/"sql"/(step+".sql")).read_text(encoding="utf8"))
         for table in tables:
             now = snapshot(table)

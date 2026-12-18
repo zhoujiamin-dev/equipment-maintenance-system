@@ -1,7 +1,7 @@
 package com.equipment.controller;
 
 import com.equipment.config.AgentSecurity;
-import com.equipment.service.BusinessTools;
+import com.equipment.modules.approval.ApprovalService;
 import com.equipment.exception.BusinessException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
@@ -19,7 +19,7 @@ import java.util.*;
 public class AgentGateway {
     private final AgentSecurity security;
     private final ObjectMapper json;
-    private final BusinessTools tools;
+    private final ApprovalService tools;
     private final CircuitBreaker breaker = CircuitBreaker.of("agent",
             io.github.resilience4j.circuitbreaker.CircuitBreakerConfig.custom().slidingWindowSize(10)
                     .minimumNumberOfCalls(4).build());
@@ -28,7 +28,7 @@ public class AgentGateway {
     @Value("${AGENT_URL:http://127.0.0.1:8000}") String url;
     @Value("${AGENT_SECRET:}") String secret;
 
-    public AgentGateway(AgentSecurity security, ObjectMapper json, BusinessTools tools) {
+    public AgentGateway(AgentSecurity security, ObjectMapper json, ApprovalService tools) {
         this.tools = tools;
         this.security = security;
         this.json = json;

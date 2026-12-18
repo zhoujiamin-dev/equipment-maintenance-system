@@ -6,4 +6,6 @@ import org.apache.ibatis.annotations.Mapper;
 
 @Mapper
 public interface WorkOrderMapper extends BaseMapper<WorkOrder> {
+    @org.apache.ibatis.annotations.Select("SELECT COUNT(*) FROM order_confirmation WHERE order_id=#{id}")
+    int linked(@org.apache.ibatis.annotations.Param("id") Long id);
 }

@@ -20,6 +20,8 @@ public class HealthController {
             // Require the business schema, while leaving Redis and AI optional.
             db.queryForList("SELECT version,request_key FROM work_order LIMIT 0");
             db.queryForList("SELECT confirmed_at,cancelled_at FROM order_confirmation LIMIT 0");
+            db.queryForList("SELECT state FROM repair_feedback LIMIT 0");
+            db.queryForList("SELECT device FROM cache_invalidation LIMIT 0");
             return ResponseEntity.ok(Map.of("status", "up"));
         } catch (org.springframework.dao.DataAccessException ex) {
             return ResponseEntity.status(503).body(Map.of("status", "down"));

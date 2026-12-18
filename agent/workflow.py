@@ -26,6 +26,7 @@ class AgentState(TypedDict, total=False):
     evidence: list
     report: dict
     draft: dict
+    operation: dict
     errors: list
     budget: dict
     answer: str
@@ -104,7 +105,7 @@ def build(client, call, guard, saver):
         response = (await client.post("/internal/draft",json=body)).raise_for_status().json()
         if not response.get("draft") or response.get("content") != body:
             raise ValueError("invalid draft")
-        return dict(draft=response,answer="请核对工单草稿")
+        return dict(draft=response,operation={k:response[k] for k in ("draft","digest")},answer="请核对工单草稿")
 
     def approve(s):
         decision = interrupt(s["draft"])
@@ -122,7 +123,8 @@ def build(client, call, guard, saver):
 
     def finish(s):
         history,summary = compact(s.get("history",[]),s.get("summary",""),s["message"] or {"confirm":"确认报修","cancel":"取消报修"}.get(s["intent"],s["intent"]),s.get("answer",""))
-        return dict(history=history,summary=summary,budget=dict(guard.used),draft={})
+        return dict(history=history,summary=summary,budget=dict(guard.used),draft={},
+                    operation={} if s["intent"]=="cancel" else s.get("operation",{}))
 
     graph = StateGraph(AgentState)
     def wrap(name, fn):
@@ -151,12 +153,60 @@ def snapshot(s,pending):
             "draft":s.get("draft") if pending else None}
 
 
-async def run(turn,key,client,call,saver):
+async def receipt(client, proof):
+    response = await client.post("/internal/receipt", json=proof)
+    data = response.raise_for_status().json()
+    if data.get("operation") != proof["draft"] or data.get("state") not in {
+        "PENDING_CONFIRMATION","SUCCEEDED","CANCELLED","EXPIRED"
+    }:
+        raise ValueError("Invalid operation receipt")
+    return data
+
+
+async def reconcile(graph, cfg, values, proof, lookup):
+    status = await lookup(proof)
+    state = status["state"]
+    if state == "PENDING_CONFIRMATION":
+        return None
+    results = dict(values.get("results", {}))
+    if state == "SUCCEEDED":
+        order = status["orderId"]
+        if type(order) is not int or order <= 0:
+            raise ValueError("Invalid order receipt")
+        results[CREATE] = {"orderId": order}
+        answer = f"已核对工单 #{order}，无需重复提交。"
+    elif state == "CANCELLED":
+        answer = "已取消，未建单"
+    else:
+        answer = "草稿已过期，未建单，请重新诊断。"
+    change = dict(answer=answer, results=results, draft={}, operation=proof if state=="SUCCEEDED" else {}, errors=[],
+                  report={**values.get("report",{}), "recommend_order":state=="CANCELLED"})
+    await graph.aupdate_state(cfg, change, as_node="finish")
+    return snapshot({**values, **change}, False)
+
+
+async def run(turn,key,client,call,saver,lookup=None):
     guard = Harness(confirmed=turn.action=="confirm")
     graph = build(client,call,guard,saver)
     cfg = {"configurable":{"thread_id":key}}
     saved = await graph.aget_state(cfg)
     pending = "approve" in saved.next
+    proof = saved.values.get("operation")
+    if not proof and saved.values.get("draft"):
+        proof = {k:saved.values["draft"][k] for k in ("draft","digest")}
+    if lookup and proof and turn.action in ("restore","confirm","cancel","order"):
+        if turn.action in ("confirm","cancel") and (str(turn.draft)!=proof["draft"] or turn.digest!=proof["digest"]):
+            yield {"stage":"error","message":"确认凭证与当前草稿不符"}
+            return
+        # A late acknowledgement can repair the checkpoint. Never resend the write.
+        if turn.action!="cancel" or not pending:
+            recovered = await reconcile(graph,cfg,saved.values,proof,lookup)
+            if recovered:
+                if turn.action=="confirm" and not recovered["results"].get(CREATE):
+                    yield {"stage":"error","message":recovered["answer"]}
+                else:
+                    yield recovered
+                return
     if turn.action == "restore":
         yield snapshot(saved.values,pending)
         return
@@ -174,7 +224,7 @@ async def run(turn,key,client,call,saver):
         return
     else:
         prev = saved.values.get("intent")
-        data = dict(session=key,device=turn.device,message=turn.message,
+        data = dict(session=key,device=turn.device,message=turn.message,operation={},
                     intent="order" if turn.action=="order" else "clarify" if prev=="clarify" else "ask")
     try:
         async for update in graph.astream(data,cfg,stream_mode="updates"):
@@ -188,6 +238,11 @@ async def run(turn,key,client,call,saver):
     except BudgetExceeded:
         yield {"stage":"error","message":"执行预算耗尽，已停止"}
     saved = await graph.aget_state(cfg)
+    if lookup and turn.action=="confirm" and proof and not saved.values.get("results",{}).get(CREATE):
+        recovered = await reconcile(graph,cfg,saved.values,proof,lookup)
+        if recovered:
+            yield recovered
+            return
     yield snapshot(saved.values,"approve" in saved.next)
 
 
@@ -202,5 +257,5 @@ async def execute(turn,key,grant):
             if not outputs.keys() <= schemas.keys():
                 raise RuntimeError("MCP tools missing")
             yield {"stage":"connected","tools":list(outputs)}
-            async for event in run(turn,key,client,call,saver):
+            async for event in run(turn,key,client,call,saver,lambda proof: receipt(client,proof)):
                 yield event

@@ -138,3 +138,8 @@
 ## 2026-12-18 · V2.5 启动
 
 - [-] 新分支 codex/agent-v2.5 从 v2.0.0 创建，基点 c924afe，已核远端 main、工作区和五份文档。pytest -q tests 基线 15 通过。项目和 .git 均在 D 盘，C 盘约 2.9 GB，D 盘约 90.6 GB。只在隔离环境验证，缓存与临时文件使用 D 盘，不迁移其他 Docker 项目。先做 A4/A6，之后按验收清单逐项推进。
+
+### V2.5 · A4 / A6 · c7b0dd7
+
+- [!] 提取 modules.approval.ApprovalService 与 modules.equipment.EquipmentEdit。以草稿 UUID 为操作号，新增内部和用户回执，Agent 在断线、恢复与确认失败时核对 MySQL 结果。已关联回执的工单禁止删除。增量 004 创建失效队列与反馈表，尚未应用到原演示库。
+- [x] Maven -o package 2/2，pytest 18 通过（含三种终态恢复不执行写入），migration_regression.py 隔离 V1→004 通过。下一步双实例联调核实跨进程回执和编辑状态保护。
