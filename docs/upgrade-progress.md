@@ -6,8 +6,8 @@
 - [!] P1 工单与缓存
 - [!] P2 服务边界
 - [!] P3 MCP 与备件
-- [-] P4 诊断图
-- [ ] P5 预算和确认
+- [!] P4 诊断图
+- [-] P5 预算和确认
 - [ ] P6 混合检索
 - [ ] P7 记忆
 - [ ] P8 前端
@@ -40,3 +40,9 @@
 ## 2026-12-18 · P3
 
 - [!] sql/002_tools.sql 已在测试库执行。BusinessTools、McpTools、ToolController、agent/tools.py。mvn package 通过，运行日志 Registered tools: 5。WORKER 请求 /parts/3 得实库库存，普通 JWT 直接访问 /mcp 返回 403。关闭 Agent 后 /agent/stream 返回降级事件。待接入 P4 条件图复测全部工具。
+
+
+## 2026-12-18 · P4
+
+- [x] agent/workflow.py 与 agent/harness.py 接入真实 LangGraph。通过 Java SSE → FastAPI → Python SDK initialize/list_tools → Java MCP，设备 3 实库档案、5 条历史、轴承库存 5、工单 10004 已完成均返回成功。输入异常振动伴随温度升高触发追问。MCP 初始化通知有 missing handler 警告，调用正常。
+- [!] 诊断分支待 P6 实现 report。P5 需跑预算、确认和服务重启。
