@@ -7,6 +7,7 @@ from langgraph.types import interrupt, Command
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
+from agent.context import compact
 from agent.tools import connect, outputs
 from agent.harness import Harness, BudgetExceeded
 
@@ -55,7 +56,7 @@ def build(client, call, guard, saver):
         target = intent(text)
         prev = s.get("fault","") if s.get("intent") == "clarify" else ""
         fault = (prev + " " + text).strip()[:480]
-        slots = {"condition": bool(re.search("运行|启动|负载|持续|分钟|小时|空载|停机", fault))}
+        slots = {"followup":bool(prev),"condition": bool(re.search("运行|启动|负载|持续|分钟|小时|空载|停机", fault))}
         plan = [target] if target != "diagnose" else [INFO]
         if target == "diagnose" and (len(fault) < 4 or not slots["condition"]):
             target, plan = "clarify", []
@@ -105,14 +106,11 @@ def build(client, call, guard, saver):
 
     async def commit(s):
         result = await guard.invoke(call,CREATE,{"draft":s["draft"]["draft"]})
-        return dict(answer="已创建维修工单",results={**s["results"],CREATE:result.model_dump()})
+        return dict(answer="已创建维修工单",report={**s["report"],"recommend_order":False},results={**s["results"],CREATE:result.model_dump()})
 
     def finish(s):
-        history = s.get("history",[]) + [{"input":s["message"][:200],"outcome":s.get("answer","")[:160]}]
-        summary = s.get("summary","")
-        if len(history)>6:
-            summary = (summary + " / " + history[0]["input"][:60])[-300:]
-        return dict(history=history[-6:],summary=summary,budget=dict(guard.used),draft={})
+        history,summary = compact(s.get("history",[]),s.get("summary",""),s["message"] or s["intent"],s.get("answer",""))
+        return dict(history=history,summary=summary,budget=dict(guard.used),draft={})
 
     graph = StateGraph(AgentState)
     def wrap(name, fn):

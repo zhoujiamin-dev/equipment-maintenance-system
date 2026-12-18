@@ -1,5 +1,6 @@
 """Local BM25 fallback and optional pgvector/BGE hybrid retrieval."""
 import asyncio
+from agent.context import evidence_context
 from hashlib import sha256
 import json
 import os
@@ -134,22 +135,24 @@ async def report(s,guard):
     fault,results = s["fault"],s["results"]
     device = results["get_device_info"]
     kind = next((k for k in TYPES.values() if k in (device["equipmentType"] or "")+device["equipmentName"]),"")
+    kind = kind or next((k for k in TYPES.values() if k in fault),"")
     refusal = dict(answer="证据不足，无法可靠判断，请由专业人员核实。",report={},evidence=[])
+    if not kind and not re.search("振动|温度|温升|发热|异响|震动",fault):
+        return refusal
     if INJECTION.search(fault) or any(x in fault for x in ("空压机","空调","机器人")):
         return refusal
     query = kind+" "+fault
-    docs = await search(query,kind)
+    docs = await search(query,kind or "通用")
     if not docs:
         guard.step("rewrite")
-        docs = await search(query.replace("温升","温度升高").replace("震动","振动").replace("发热","温度过高"),kind)
+        docs = await search(query.replace("温升","温度升高").replace("震动","振动").replace("发热","温度过高"),kind or "通用")
     causes = lines(docs,"可能原因")
     if not causes:
         return refusal
     mode = "BGE 混检" if os.getenv("KNOWLEDGE_URL") and os.getenv("BGE_URL") else "本地 BM25"
     if os.getenv("DEEPSEEK_API_KEY"):
         try:
-            history = [(r.get("result") or "")[:80] for r in results.get("search_maintenance_history",[]) if r.get("result")]
-            causes = await select_causes(fault,causes,history[:3],guard)
+            causes = await select_causes(fault,causes,evidence_context(s),guard)
             mode += " + DeepSeek"
         except (httpx.HTTPError,ValueError,KeyError,IndexError,TypeError):
             mode += " · 模型异常，摘录资料"
