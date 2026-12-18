@@ -23,6 +23,6 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(RuntimeException.class)
     public Result<Void> handleRuntimeException(RuntimeException e) {
-        return Result.error(e.getMessage());
+        return Result.error("服务异常，请稍后重试");
     }
 }

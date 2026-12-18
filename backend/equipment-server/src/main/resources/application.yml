@@ -2,6 +2,13 @@ server:
   port: 8080
 
 spring:
+  mvc:
+    async:
+      request-timeout: 75000
+  ai:
+    mcp:
+      server:
+        protocol: STATELESS
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3309/equipment_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
     username: ${DB_USERNAME:root}

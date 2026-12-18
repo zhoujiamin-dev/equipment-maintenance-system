@@ -4,8 +4,8 @@
 
 - [x] P0 已审查、构建并实测维修历史基线，缓存和 AI 对照另列 P9。
 - [!] P1 工单与缓存
-- [-] P2 服务边界
-- [ ] P3 MCP 与备件
+- [!] P2 服务边界
+- [-] P3 MCP 与备件
 - [ ] P4 诊断图
 - [ ] P5 预算和确认
 - [ ] P6 混合检索
@@ -30,3 +30,8 @@
 - [x] sql/001_orders.sql、WorkOrderService、OrderState、AiAnalysisService、EquipmentService、DeviceCache、JWT 主体、Controller 和实体。mvn package 通过 2 个 JUnit 测试。隔离实例使用 scripts/order_regression.py，在 Redis 离线下 8 并发 24 次同键返回同一 ID，另一个故障独立建单。4 次并发开始仅一次成功，改内容和错误版本被拒。数据库核对新增仅两行，已完成版本 2、已驳回版本 1，设备恢复正常。
 - [x] docs/bench-v2.json 同数据同请求，ix_history 预估 100 行，P95 22.608 ms，234.71 请求/秒，SELECT 仍为 400。单轮历史接口测试不代表整体 SLA。
 - [!] 待在真实 Redis 下核实命中率、并发重建、断线复连及事务强制回滚。布隆与互斥限单 JVM，跨实例需要同步和可靠失效。旧客户端无键仅按 30 秒时间桶去重，显式键才有稳定重放语义。下一步接入受保护的 Agent 网关。
+
+
+## 2026-12-18 · P2
+
+- [!] AgentSecurity、AgentGateway、application.yml、agent/main.py。Java 17 + Boot 3.5.5 + Spring AI 1.1.8 WebMVC STATELESS（MCP Java 0.18.3）编译，mvn -o test 2/2。Python 3.12 虚拟环境 pip check 通过，FastAPI TestClient /health 返回 up，错误服务密钥返回 403。LangGraph 1.3.4、LangChain 1.7.0、mcp 1.30.0。后续 P3–5 接通工具与 execute 后再验证全流。
