@@ -7,8 +7,8 @@
 - [!] P2 服务边界
 - [!] P3 MCP 与备件
 - [!] P4 诊断图
-- [-] P5 预算和确认
-- [ ] P6 混合检索
+- [!] P5 预算和确认
+- [-] P6 混合检索
 - [ ] P7 记忆
 - [ ] P8 前端
 - [ ] P9 评测
@@ -46,3 +46,9 @@
 
 - [x] agent/workflow.py 与 agent/harness.py 接入真实 LangGraph。通过 Java SSE → FastAPI → Python SDK initialize/list_tools → Java MCP，设备 3 实库档案、5 条历史、轴承库存 5、工单 10004 已完成均返回成功。输入异常振动伴随温度升高触发追问。MCP 初始化通知有 missing handler 警告，调用正常。
 - [!] 诊断分支待 P6 实现 report。P5 需跑预算、确认和服务重启。
+
+
+## 2026-12-18 · P5
+
+- [x] tests/test_agent.py，.venv/Scripts/python -m pytest -q tests 7 通过。含步数、工具、模型、Token、重复、循环、超时、读重试与写不重试。关闭再打开 SQLite checkpoint 后确认/取消、错误摘要、跨线程和重放用例通过。该组工具用 AsyncMock，只证明控制流。
+- [!] P6 检索接通后复测 Java 真写、过期、取消及进程重启。
