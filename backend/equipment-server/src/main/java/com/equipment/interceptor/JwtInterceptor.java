@@ -63,7 +63,7 @@ public class JwtInterceptor implements HandlerInterceptor {
 
         SysUser user = sysUserMapper.selectOne(userQuery);
 
-        if (user == null) {
+        if (user == null || !"正常".equals(user.getStatus())) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.setContentType("application/json;charset=UTF-8");
             response.getWriter().write("{\"message\":\"用户不存在\"}");
@@ -72,6 +72,12 @@ public class JwtInterceptor implements HandlerInterceptor {
 
         String role = roleService.getRoleCodeByUserId(user.getId());
 
+        request.setAttribute("actor", user.getId());
+        request.setAttribute("role", role);
+        if (!"ADMIN".equals(role) && !"WORKER".equals(role)) {
+            response.sendError(403);
+            return false;
+        }
         String requestUri = request.getRequestURI();
         String method = request.getMethod();
 

@@ -51,13 +51,14 @@ public class WorkOrderController {
     }
 
     @PostMapping("/add")
-    public Result<Void> add(@RequestBody @Valid WorkOrder workOrder) {
-        workOrderService.add(workOrder);
-        return Result.success("新增工单成功", null);
+    public Result<Long> add(@RequestBody @Valid WorkOrder workOrder,
+                            @RequestHeader(value="Idempotency-Key", required=false) String key,
+                            @RequestAttribute("actor") Long actor) {
+        return Result.success("新增工单成功", workOrderService.create(workOrder, "manual:" + actor, key));
     }
 
     @PutMapping("/update")
-    public Result<Void> update(@RequestBody WorkOrder workOrder) {
+    public Result<Void> update(@RequestBody @Valid WorkOrder workOrder) {
         workOrderService.update(workOrder);
         return Result.success("修改工单成功", null);
     }
@@ -70,15 +71,15 @@ public class WorkOrderController {
 
     @PutMapping("/{id}/status")
     public Result<Void> updateStatus(@PathVariable Long id,
-                                     @RequestParam String status) {
-        workOrderService.updateStatus(id, status);
+                                     @RequestParam String status, @RequestParam(required=false) Integer version) {
+        workOrderService.transition(id, status, null, version);
         return Result.success("工单状态修改成功", null);
     }
 
     @PutMapping("/{id}/complete")
     public Result<Void> complete(@PathVariable Long id,
-                                 @RequestParam String result) {
-        workOrderService.complete(id, result);
+                                 @RequestParam String result, @RequestParam(required=false) Integer version) {
+        workOrderService.transition(id, "已完成", result, version);
         return Result.success("工单完成成功", null);
     }
 }

@@ -25,7 +25,7 @@ public class AiAnalysisService {
         return aiAnalysisMapper.insert(aiAnalysis) > 0;
     }
 
-    @Transactional
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public Long createWorkOrder(Long analysisId) {
 
         AiAnalysis aiAnalysis = aiAnalysisMapper.selectById(analysisId);
@@ -44,11 +44,11 @@ public class AiAnalysisService {
         workOrder.setTitle("AI辅助分析维修工单");
         workOrder.setDescription(aiAnalysis.getDescription());
 
-        workOrderService.add(workOrder);
+        Long created = workOrderService.create(workOrder, "analysis", analysisId.toString());
 
-        aiAnalysis.setWorkOrderId(workOrder.getId());
+        aiAnalysis.setWorkOrderId(created);
         aiAnalysisMapper.updateById(aiAnalysis);
 
-        return workOrder.getId();
+        return created;
     }
 }

@@ -12,6 +12,18 @@ public class WorkOrder {
 
     @TableId(type = IdType.AUTO)
     private Long id;
+    private Integer version;
+    public Integer getVersion() { return version; }
+    public void setVersion(Integer version) { this.version = version; }
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String requestKey;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String requestHash;
+    public String getRequestKey() { return requestKey; }
+    public void setRequestKey(String value) { requestKey = value; }
+    public String getRequestHash() { return requestHash; }
+    public void setRequestHash(String value) { requestHash = value; }
 
     @NotNull(message = "设备ID不能为空")
     private Long equipmentId;

@@ -8,25 +8,16 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.equipment.exception.BusinessException;
 
 import java.util.List;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.data.redis.core.StringRedisTemplate;
-
-import java.time.Duration;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class EquipmentService {
-
     private final EquipmentMapper equipmentMapper;
-    private final StringRedisTemplate stringRedisTemplate;
-    private final ObjectMapper objectMapper;
+    private final DeviceCache cache;
 
-    public EquipmentService(EquipmentMapper equipmentMapper,
-                            StringRedisTemplate stringRedisTemplate,
-                            ObjectMapper objectMapper) {
+    public EquipmentService(EquipmentMapper equipmentMapper, DeviceCache cache) {
         this.equipmentMapper = equipmentMapper;
-        this.stringRedisTemplate = stringRedisTemplate;
-        this.objectMapper = objectMapper;
+        this.cache = cache;
     }
 
     public List<Equipment> list() {
@@ -35,46 +26,12 @@ public class EquipmentService {
 
     public Equipment getById(Long id) {
 
-        // 1. 生成 Redis 中的 key
-        String cacheKey = "equipment:" + id;
-
-        // 2. 先查 Redis
-        String cachedEquipment = stringRedisTemplate.opsForValue().get(cacheKey);
-
-        if (cachedEquipment != null && !cachedEquipment.isEmpty()) {
-            try {
-                System.out.println("命中 Redis 缓存：" + cacheKey);
-                return objectMapper.readValue(cachedEquipment, Equipment.class);
-            } catch (JsonProcessingException e) {
-                throw new RuntimeException("Redis 缓存数据解析失败", e);
-            }
-        }
-
-        // 3. Redis 没有，再查询 MySQL
-        System.out.println("Redis 未命中，查询 MySQL：" + cacheKey);
-
-        Equipment equipment = equipmentMapper.selectById(id);
-
-        if (equipment == null) {
-            throw new BusinessException(1001, "设备不存在");
-        }
-
-        // 4. 查询到数据以后写入 Redis，缓存 10 分钟
-        try {
-            String json = objectMapper.writeValueAsString(equipment);
-
-            stringRedisTemplate.opsForValue().set(
-                    cacheKey,
-                    json,
-                    Duration.ofMinutes(10)
-            );
-        } catch (JsonProcessingException e) {
-            throw new RuntimeException("设备数据写入 Redis 失败", e);
-        }
-
-        return equipment;
+        Equipment e = cache.get(id);
+        if (e == null) throw new BusinessException(1001, "设备不存在");
+        return e;
     }
 
+    @Transactional
     public boolean add(Equipment equipment) {
 
         // 1. 设备编号不能为空
@@ -106,9 +63,12 @@ public class EquipmentService {
         }
 
         // 5. 保存设备
-        return equipmentMapper.insert(equipment) > 0;
+        boolean saved = equipmentMapper.insert(equipment) > 0;
+        if (saved) cache.changed(equipment.getId());
+        return saved;
     }
 
+    @Transactional
     public boolean update(Equipment equipment) {
 
         Equipment oldEquipment = equipmentMapper.selectById(equipment.getId());
@@ -119,16 +79,11 @@ public class EquipmentService {
 
         boolean success = equipmentMapper.updateById(equipment) > 0;
 
-        if (success) {
-            String cacheKey = "equipment:" + equipment.getId();
-            stringRedisTemplate.delete(cacheKey);
-
-            System.out.println("设备修改成功，删除 Redis 缓存：" + cacheKey);
-        }
-
+        if (success) cache.changed(equipment.getId());
         return success;
     }
 
+    @Transactional
     public boolean delete(Long id) {
 
         Equipment equipment = equipmentMapper.selectById(id);
@@ -139,13 +94,7 @@ public class EquipmentService {
 
         boolean success = equipmentMapper.deleteById(id) > 0;
 
-        if (success) {
-            String cacheKey = "equipment:" + id;
-            stringRedisTemplate.delete(cacheKey);
-
-            System.out.println("设备删除成功，删除 Redis 缓存：" + cacheKey);
-        }
-
+        if (success) cache.changed(id);
         return success;
     }
 
