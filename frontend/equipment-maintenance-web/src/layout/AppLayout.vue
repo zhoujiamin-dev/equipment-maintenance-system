@@ -16,6 +16,7 @@ const roleText = computed(() => {
 })
 
 const handleLogout = () => {
+  localStorage.removeItem('userId')
   localStorage.removeItem('token')
   localStorage.removeItem('role')
   router.push('/login')
@@ -60,6 +61,8 @@ const handleLogout = () => {
           <span>工单管理</span>
         </el-menu-item>
 
+        <el-menu-item index="/diagnosis"><span class="menu-dot"></span>智能诊断</el-menu-item>
+        <el-menu-item index="/parts"><span class="menu-dot"></span>备件库存</el-menu-item>
         <el-menu-item index="/ai-analysis">
           <span class="menu-dot"></span>
           <span>故障辅助分析</span>

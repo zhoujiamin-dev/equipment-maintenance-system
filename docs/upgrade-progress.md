@@ -10,8 +10,8 @@
 - [!] P5 预算和确认
 - [!] P6 混合检索
 - [!] P7 记忆
-- [-] P8 前端
-- [ ] P9 评测
+- [!] P8 前端
+- [-] P9 评测
 - [ ] P10 部署回归
 
 ## 2026-12-18 · P0
@@ -65,3 +65,10 @@
 ## 2026-12-18 · P7
 
 - [!] agent/context.py 按窗口和摘要裁剪，历史维修只取有结果的完成单，去重并限制注入长度，用户输入与已确认记录分开。tests/test_context.py 等 10 通过。仍需验证跨用户与设备更新的完整链路。当前用户隔离基于服务端主体、设备、会话三元组，非多租户资产授权系统。
+
+
+## 2026-12-18 · P8
+
+- [x] Vue DiagnosisView、PartsView、WorkOrderView、登录和路由接入，npm run build 通过（主包过大警告）。修复 Windows psycopg 事件循环和网关 SSE Content-Type，限制 MCP 仅查本设备工单，修正布隆哈希。mvn package 2 通过。
+- [x] scripts/browser_test.py 在 Chrome 无头模式通过，真实 WORKER 登录、选择 EQ001、振动温升、追问、运行 30 分钟、MCP、BM25 原文、草稿、确认、详情 #10009。使用真实 PostgreSQL 检查点、MySQL，关闭模型。重复确认由 P6 服务测试覆盖。
+- [!] 库存写入和跨账号页面仍待回归。Redis 启动瞬间有连接失败并回源。下一步执行离线评测。

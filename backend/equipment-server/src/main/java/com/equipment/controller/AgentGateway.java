@@ -35,7 +35,7 @@ public class AgentGateway {
 
     @PostMapping(value="/agent/stream", produces="text/event-stream;charset=UTF-8")
     public StreamingResponseBody stream(@RequestAttribute("actor") Long actor, @RequestAttribute("role") String role,
-                                        @RequestBody Turn turn) {
+                                        @RequestBody Turn turn, jakarta.servlet.http.HttpServletResponse response) {
         if (turn.session_id == null || turn.device <= 0 || turn.message == null || turn.message.length() > 480 ||
                 !Set.of("ask","order","confirm","cancel","restore").contains(turn.action))
             throw new BusinessException(400, "无效会话");
@@ -43,6 +43,9 @@ public class AgentGateway {
         if ((confirm || turn.action.equals("cancel")) && (turn.draft == null || turn.digest == null))
             throw new BusinessException(400, "缺少草稿凭证");
 
+        response.setContentType("text/event-stream;charset=UTF-8");
+        response.setHeader("Cache-Control","no-store");
+        response.setHeader("X-Accel-Buffering","no");
         return out -> {
             UUID request = UUID.randomUUID();
             String grant = security.issue(actor,turn.session_id,confirm ? turn.draft : null,turn.digest,turn.device,role);

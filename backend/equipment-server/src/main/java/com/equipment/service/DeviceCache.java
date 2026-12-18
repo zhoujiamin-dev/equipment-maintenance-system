@@ -31,7 +31,10 @@ public class DeviceCache {
     }
 
     private int bit(long id, int salt) {
-        return (Long.toString(id) + ":" + salt).hashCode() & 0xfffff;
+        long h = id + 0x9e3779b97f4a7c15L * (salt + 1);
+        h = (h ^ (h >>> 30)) * 0xbf58476d1ce4e5b9L;
+        h = (h ^ (h >>> 27)) * 0x94d049bb133111ebL;
+        return (int)(h ^ (h >>> 31)) & 0xfffff;
     }
 
     private synchronized void remember(long id) {

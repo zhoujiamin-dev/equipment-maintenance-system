@@ -8,6 +8,8 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
 
   routes: [
+    { path: '/diagnosis', component: () => import('../views/DiagnosisView.vue') },
+    { path: '/parts', component: () => import('../views/PartsView.vue') },
     {
       path: '/',
       redirect: '/equipment',

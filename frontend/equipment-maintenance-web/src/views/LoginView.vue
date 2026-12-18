@@ -118,6 +118,7 @@ const handleLogin = async () => {
       const token = response.data.data.token
       const role = response.data.data.role
 
+      localStorage.setItem('userId', String(response.data.data.user.id))
       localStorage.setItem('token', token)
       localStorage.setItem('role', role)
 

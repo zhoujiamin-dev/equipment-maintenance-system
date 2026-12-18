@@ -7,6 +7,16 @@ import {
   completeWorkOrder,
 } from '../api/workOrder'
 
+import { useRoute } from 'vue-router'
+import api from '../utils/request'
+import { ElMessage, ElMessageBox } from 'element-plus'
+const route = useRoute()
+let requestKey = crypto.randomUUID()
+async function reject(id:number, version:number){
+  const res=await api.put('/work-order/'+id+'/status',null,{params:{status:'已驳回',version}})
+  if(res.data.code!==200)ElMessage.error(res.data.message)
+  await loadWorkOrders()
+}
 const workOrderList = ref<any[]>([])
 const current = ref(1)
 const size = ref(10)
@@ -57,7 +67,12 @@ async function handleComplete(id: number) {
 }
 
 async function handleAdd() {
-  await addWorkOrder(newWorkOrder.value)
+  const response = await addWorkOrder(requestKey, newWorkOrder.value)
+  if(response.data.code !== 200) {
+    if(response.data.code===409) requestKey=crypto.randomUUID()
+    return ElMessage.error(response.data.message)
+  }
+  requestKey=crypto.randomUUID()
 
   dialogVisible.value = false
 
@@ -71,8 +86,12 @@ async function handleAdd() {
   loadWorkOrders()
 }
 
-onMounted(() => {
-  loadWorkOrders()
+onMounted(async () => {
+  await loadWorkOrders()
+  if (/^\d+$/.test(String(route.query.id))) {
+    const order=(await api.get('/work-order/'+route.query.id)).data.data
+    if(order) await ElMessageBox.alert(order.title+' · '+order.status+' · '+order.description,'工单 #'+order.id)
+  }
 })
 </script>
 
@@ -121,6 +140,7 @@ onMounted(() => {
         >
           <el-option label="待处理" value="待处理" />
           <el-option label="处理中" value="处理中" />
+          <el-option label="已驳回" value="已驳回" />
           <el-option label="已完成" value="已完成" />
         </el-select>
 
@@ -228,6 +248,8 @@ onMounted(() => {
 
             <el-button
               v-if="scope.row.status === '待处理'"
+              link type="danger" @click="reject(scope.row.id,scope.row.version)">驳回</el-button>
+            <el-button v-if="scope.row.status === '待处理'"
               class="start-action"
               link
               @click="handleStart(scope.row.id)"

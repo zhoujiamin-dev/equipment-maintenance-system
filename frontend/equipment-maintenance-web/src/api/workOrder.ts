@@ -36,7 +36,7 @@ export function completeWorkOrder(id: number, result: string) {
   )
 }
 
-export function addWorkOrder(data: {
+export function addWorkOrder(key: string, data: {
   equipmentId: number
   title: string
   description?: string
@@ -45,6 +45,7 @@ export function addWorkOrder(data: {
   return request.post(
     '/work-order/add',
     data,
+    { headers: { 'Idempotency-Key': key } },
   )
 }
 

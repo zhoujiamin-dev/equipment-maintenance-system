@@ -60,7 +60,11 @@ public class BusinessTools {
         if (id <= 0) throw new IllegalArgumentException();
         return switch (name) {
             case "get_device_info" -> devices.getById(id);
-            case "get_repair_order" -> orders.getById(id);
+            case "get_repair_order" -> {
+                WorkOrder order = orders.getById(id);
+                if (!Objects.equals(order.getEquipmentId(),g.device())) throw new BusinessException(403,"设备不符");
+                yield order;
+            }
             case "query_spare_parts" -> parts(id);
             case "search_maintenance_history" -> sql.queryForList("""
                     SELECT id,title,result,update_time FROM work_order
