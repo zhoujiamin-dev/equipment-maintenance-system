@@ -2,8 +2,8 @@
 
 先读 [AGENTS.md](../AGENTS.md)，用 git status、git log、源码和复跑结果校正下表。日期 2026-12-18，分支 codex/agent-v2，基点 5a44c7e，开始时干净。原仓库无 AGENTS.md 和 docs。未推送。
 
-- [-] P0 已审查、构建，待性能基线。
-- [ ] P1 工单与缓存
+- [x] P0 已审查、构建并实测维修历史基线，缓存和 AI 对照另列 P9。
+- [-] P1 工单与缓存
 - [ ] P2 服务边界
 - [ ] P3 MCP 与备件
 - [ ] P4 诊断图
@@ -21,3 +21,5 @@
 - [!] Docker CLI 可执行，docker ps 无法连接 Docker Desktop Linux 管道。禁止使用现有业务库试跑。下一步在独立实例测 V1，保留原始记录并执行 P1。
 
 交接格式为日期、分支和基点、任务 ID 及状态、文件、环境与命令、断言结果、未跑项、阻塞解除条件和下一步。用 git log --oneline -- docs/upgrade-progress.md 找对应提交。
+
+- [x] P0.2 独立 MySQL 8.0.46 本机环回实例，空库导入 V1 样例，追加 10000 条已完成工单（设备 3–102 轮转）。scripts/bench.py 对设备 3 的 /work-order/history/3 执行 4 并发、20 预热、100 次真实鉴权请求。docs/bench-v1.json 保留样本和 EXPLAIN。全表扫描，P95 32.304 ms，400 次 SELECT，153.04 请求/秒。该路由不走缓存，不能推算全站。
