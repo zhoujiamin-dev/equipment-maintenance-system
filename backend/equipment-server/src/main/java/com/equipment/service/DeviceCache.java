@@ -22,6 +22,8 @@ public class DeviceCache {
     private final Object[] stripes = new Object[128];
     private final BitSet bloom = new BitSet(1 << 20);
     private boolean initialized;
+    // An unsuccessful eviction must not expose stale data when Redis reconnects.
+    private final java.util.Set<Long> pendingDeletes = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public DeviceCache(EquipmentMapper mapper, StringRedisTemplate redis, ObjectMapper json) {
         this.mapper = mapper;
@@ -57,6 +59,10 @@ public class DeviceCache {
         synchronized (lock(id)) {
             String key = "equipment:" + id;
             try {
+                if (pendingDeletes.contains(id)) {
+                    redis.delete(key);
+                    pendingDeletes.remove(id);
+                }
                 String value = redis.opsForValue().get(key);
                 if (value != null) return json.readValue(value, Equipment.class);
             } catch (Exception e) {
@@ -83,7 +89,11 @@ public class DeviceCache {
             @Override public void afterCommit() {
                 remember(id);
                 synchronized (lock(id)) {
-                    try { redis.delete("equipment:" + id); }
+                    pendingDeletes.add(id);
+                    try {
+                        redis.delete("equipment:" + id);
+                        pendingDeletes.remove(id);
+                    }
                     catch (RuntimeException e) { degraded(e); }
                 }
             }

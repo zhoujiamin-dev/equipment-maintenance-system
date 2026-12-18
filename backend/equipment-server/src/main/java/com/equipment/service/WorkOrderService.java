@@ -16,6 +16,9 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import java.time.Duration;
 
 @Service
 public class WorkOrderService {
@@ -66,18 +69,22 @@ public class WorkOrderService {
                 .collect(java.util.stream.Collectors.joining()));
         // Legacy callers without an operation ID use a short time bucket.
         String request = digest(scope + ":" + (key == null ? "legacy:" + payload + ":" + System.currentTimeMillis() / 30000 : "key:" + key));
-        String marker = "order:" + request;
-        try {
-            if (!Boolean.TRUE.equals(stringRedisTemplate.opsForValue().setIfAbsent(marker, payload,
-                    java.time.Duration.ofSeconds(30)))) {
-                WorkOrder saved = previous(request);
-                if (saved != null) return replay(saved, payload);
-            }
-        } catch (org.springframework.dao.DataAccessException e) { DeviceCache.degraded(e); }
+        String marker = "order:v2:" + request;
+        Long hint = committedId(marker);
+        if (hint != null) {
+            WorkOrder recent = workOrderMapper.selectById(hint);
+            if (recent != null && request.equals(recent.getRequestKey())) return replay(recent, payload);
+        }
 
+        // Do not query by request key before the lock. MyBatis can retain an empty
+        // result for this transaction even after another creator has committed.
         lock(order.getEquipmentId());
         WorkOrder saved = previous(request);
-        if (saved != null) return replay(saved, payload);
+        if (saved != null) {
+            Long id = replay(saved, payload);
+            rememberAfterCommit(marker, id);
+            return id;
+        }
         order.setId(null);
         order.setStatus("待处理");
         order.setVersion(0);
@@ -92,7 +99,30 @@ public class WorkOrderService {
             throw new BusinessException(409, "请求标识冲突");
         }
         sync(order.getEquipmentId());
+        rememberAfterCommit(marker, order.getId());
         return order.getId();
+    }
+
+    private Long committedId(String marker) {
+        try {
+            String id = stringRedisTemplate.opsForValue().get(marker);
+            return id == null ? null : Long.valueOf(id);
+        } catch (RuntimeException ex) {
+            DeviceCache.degraded(ex);
+            return null;
+        }
+    }
+
+    private void rememberAfterCommit(String marker, Long id) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void afterCommit() {
+                try {
+                    stringRedisTemplate.opsForValue().set(marker, id.toString(), Duration.ofSeconds(30));
+                } catch (RuntimeException ex) {
+                    DeviceCache.degraded(ex);
+                }
+            }
+        });
     }
 
     private WorkOrder previous(String request) {

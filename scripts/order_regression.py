@@ -6,7 +6,7 @@ from uuid import uuid4
 import httpx
 
 
-def check(url, token, device):
+def check(url, token, device, db=None):
     key = uuid4().hex
     with httpx.Client(base_url=url, headers={"Authorization": "Bearer "+token}, trust_env=False, timeout=20) as api:
         def create(k, title):
@@ -15,13 +15,20 @@ def check(url, token, device):
 
         with ThreadPoolExecutor(8) as pool:
             results = list(pool.map(lambda _: create(key, "振动"), range(24)))
-        assert all(x["code"] == 200 for x in results), results[:2]
+        from collections import Counter
+        codes = Counter(x["code"] for x in results)
+        print("create responses", dict(codes))
+        assert codes == {200:24}, [r for r in results if r["code"] != 200][:3]
         ids = {x["data"] for x in results}
         assert len(ids) == 1
         first = ids.pop()
         assert create(key,"篡改")["code"] == 409
         other = create(key+"b","独立温升")["data"]
         assert other and first != other
+        if db is not None:
+            with db.cursor() as cur:
+                cur.execute("SELECT id,title FROM work_order WHERE equipment_id=%s AND status='待处理' ORDER BY id", (device,))
+                assert cur.fetchall() == ((first,"振动"),(other,"独立温升"))
 
         def state():
             return api.get(f"/equipment/{device}").json()["data"]["status"]
@@ -43,5 +50,10 @@ def check(url, token, device):
 
 
 if __name__ == "__main__":
-    assert os.environ.get("LAB_DISPOSABLE") == "yes"
-    check(os.environ["LAB_URL"], os.environ["LAB_TOKEN"], int(os.environ["LAB_DEVICE"]))
+    if os.environ.get("LAB_DISPOSABLE") != "yes" or not __debug__:
+        raise SystemExit("Enable assertions and use a disposable test database")
+    import pymysql
+    with pymysql.connect(host="127.0.0.1", port=int(os.environ["LAB_PORT"]),
+                         user=os.environ["LAB_USER"], password=os.environ["LAB_PASSWORD"],
+                         database=os.environ["LAB_DATABASE"], autocommit=True) as conn:
+        check(os.environ["LAB_URL"], os.environ["LAB_TOKEN"], int(os.environ["LAB_DEVICE"]), conn)

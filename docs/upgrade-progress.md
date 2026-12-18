@@ -3,7 +3,7 @@
 先读 [AGENTS.md](../AGENTS.md)，用 git status、git log、源码和复跑结果校正下表。日期 2026-12-18，分支 codex/agent-v2，基点 5a44c7e，开始时干净。原仓库无 AGENTS.md 和 docs。未推送。
 
 - [x] P0 已审查、构建并实测维修历史基线，缓存和 AI 对照另列 P9。
-- [!] P1 工单与缓存
+- [x] P1 工单与缓存
 - [!] P2 服务边界
 - [!] P3 MCP 与备件
 - [!] P4 诊断图
@@ -86,3 +86,9 @@
 - [x] P5 补测真实跨账号确认及过期草稿均未生成工单，未知空压机振动拒答。过期时 UI 当前仅报告中断。
 - [!] P1.1 后续启用 Redis 的同键并发复测出现部分 409（有请求返回 ID 10011）。未核对该轮总行数。撤回通过标记。优先检查 WorkOrderService.create 在 Redis 标记已存在时读取 previous() 的时机、事务隔离与设备锁，复测同键并发、冲突载荷及断 Redis，不得只看早期成功记录。
 - [-] 下次先读五份文档，检查 git log/status、磁盘余量。仅使用隔离实例，所有本轮测试进程已停止，临时库不作为下次依赖。禁止在原有业务库导入 equipment_db.sql。按脚本重建测试环境，先复跑 scripts/order_regression.py 再继续 P10。
+
+
+## 2026-12-18 · 恢复开发，基点 19996c3
+
+- [x] 已重读五份协作文档，确认 codex/agent-v2 干净。隔离 MySQL 8.0.46 新数据目录、V1 → 001 → 002 → demo、Redis 7。原版本 scripts/order_regression.py 同键 24 次可复现业务码 409，数据库仅一张单。锁前与锁后重复查询可能命中 MyBatis 会话内空结果。
+- [x] WorkOrderService 只在提交后写 30 秒 ID 提示，命中时按 ID 核查数据库请求键及摘要。未命中只在设备锁后按请求键查询。DeviceCache 记录删除失败并在重连时先清旧值。mvn -o package 通过。增强 scripts/order_regression.py 核对待处理行。设备 4 无未结单时连续执行 check(url,token,4,db) 十轮，8 并发 × 每轮 24 请求均业务码 200。docker pause 隔离 Redis 后另跑一轮，再 unpause。每轮独立故障另建一单、同键改内容 409、错误版本拒绝、并发开始仅一次成功。SQL 核实共 22 行和 22 个不同键。Redis 恢复注入旧缓存后状态正确回源。单实例范围，跨实例布隆同步仍有限制。
