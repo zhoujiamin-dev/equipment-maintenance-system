@@ -1,0 +1,82 @@
+{
+  "direct": {
+    "attempts": 15,
+    "errors": 0,
+    "paired_n": 15,
+    "tokens_n": 0,
+    "avg_tokens": null,
+    "latency_ms": {
+      "50": 5858.2,
+      "95": 7599.82,
+      "99": 7599.82
+    },
+    "relevancy": {
+      "n": 3,
+      "mean": 0.8266
+    },
+    "faithfulness": {
+      "n": 0,
+      "mean": null
+    }
+  },
+  "v1": {
+    "attempts": 15,
+    "errors": 0,
+    "paired_n": 15,
+    "tokens_n": 0,
+    "avg_tokens": null,
+    "latency_ms": {
+      "50": 3789.32,
+      "95": 9640.77,
+      "99": 9640.77
+    },
+    "relevancy": {
+      "n": 3,
+      "mean": 0.8167
+    },
+    "faithfulness": {
+      "n": 3,
+      "mean": 0.8032
+    }
+  },
+  "hybrid": {
+    "attempts": 15,
+    "errors": 0,
+    "paired_n": 15,
+    "tokens_n": 15,
+    "avg_tokens": 159.4,
+    "latency_ms": {
+      "50": 1186.24,
+      "95": 1885.7,
+      "99": 1885.7
+    },
+    "relevancy": {
+      "n": 3,
+      "mean": 0.6048
+    },
+    "faithfulness": {
+      "n": 3,
+      "mean": 0.8519
+    }
+  },
+  "agent": {
+    "attempts": 15,
+    "errors": 0,
+    "paired_n": 15,
+    "tokens_n": 15,
+    "avg_tokens": 161.2667,
+    "latency_ms": {
+      "50": 1319.93,
+      "95": 3703.47,
+      "99": 3703.47
+    },
+    "relevancy": {
+      "n": 3,
+      "mean": 0.6099
+    },
+    "faithfulness": {
+      "n": 3,
+      "mean": 0.9444
+    }
+  }
+}

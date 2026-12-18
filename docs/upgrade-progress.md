@@ -105,3 +105,9 @@
 - [x] 前端 AppLayout、router、DiagnosisView、WorkOrderView、EquipmentView、api/workOrder.ts。只读菜单、操作隐藏，工单状态写入携带版本，流断开可恢复，修正未确认成功提示。npm run build 含类型检查通过，仍有大包警告。重建 web 后 LAB_DISPOSABLE=yes，Chrome scripts/browser_test.py 登录 demo-worker，主轴电机 EM-V2-M 多轮诊断并确认工单 #5，详情待处理。SQL 核对 order_id=5、confirmed_at 非空、设备故障。
 - [x] scripts/approval_regression.py 连接 BGE 混检 + DeepSeek。跨用户、跨设备恢复无历史，篡改摘要、越权确认、重放被拒。取消后同设备总数仍为 2，SQL cancelled_at 非空且 order_id、confirmed_at 均空。scripts/role_browser_test.py 验证 demo-admin 库存写入、demo-viewer 可见且无写按钮、路由保护。
 - [x] 生成草稿后 docker compose stop agent，SSE 返回降级。scripts.order_regression.check 对设备 5 实跑 24 次同键请求，均为 200、工单 #6，独立故障 #7，流转与设备复位通过。docker compose up -d --wait agent，使用原主体与 session_id 恢复相同 PG 草稿并成功取消。
+
+## 2026-12-18 · P9 真实模型与离线回归
+
+- [x] 在 7422128 业务代码上复核 evaluation.run 同一 300 行。行为 300/300，严格综合 255/300，45 条拒答未走固定工具序列。第二轮数据另存 second-*。本次保留失败样本，没有改动 cases.jsonl。
+- [x] 隔离库 V1 通过管理员 /knowledge-vector/rebuild 建 15 个片段。evaluation.compare 分两批覆盖所有 15 个单轮问题，四组 60 次真实返回。evaluation.judge 对固定 3 道题共 12 个回答调用 RAGAS + DeepSeek + BGE，evaluation.summarize 生成统计。原始 JSONL 仅含演示数据，报告见 evaluation.md。scripts.cache_bench 热设备读取 100/100，P95 16.549 ms。
+- [!] 没有 LangSmith 密钥，未向该平台发送数据。未验证独立真实业务样本、专家标注、V1 Token 降幅、全站 SLA 或通用无依据率。

@@ -1,0 +1,12 @@
+{"arm": "direct", "id": "01-single", "judge": "deepseek-v4-flash", "relevancy": 0.7829453887870974}
+{"arm": "v1", "id": "01-single", "judge": "deepseek-v4-flash", "relevancy": 0.8204666345163328, "faithfulness": 0.9354838709677419}
+{"arm": "hybrid", "id": "01-single", "judge": "deepseek-v4-flash", "relevancy": 0.5614050091075798, "faithfulness": 1.0}
+{"arm": "agent", "id": "01-single", "judge": "deepseek-v4-flash", "relevancy": 0.5734424761936511, "faithfulness": 1.0}
+{"arm": "direct", "id": "06-single", "judge": "deepseek-v4-flash", "relevancy": 0.776372394413702}
+{"arm": "v1", "id": "06-single", "judge": "deepseek-v4-flash", "relevancy": 0.7988476055630768, "faithfulness": 0.8611111111111112}
+{"arm": "hybrid", "id": "06-single", "judge": "deepseek-v4-flash", "relevancy": 0.5842088012881818, "faithfulness": 1.0}
+{"arm": "agent", "id": "06-single", "judge": "deepseek-v4-flash", "relevancy": 0.5842088012881818, "faithfulness": 0.8333333333333334}
+{"arm": "direct", "id": "11-single", "judge": "deepseek-v4-flash", "relevancy": 0.9205910863322702}
+{"arm": "v1", "id": "11-single", "judge": "deepseek-v4-flash", "relevancy": 0.8307019121600855, "faithfulness": 0.6129032258064516}
+{"arm": "hybrid", "id": "11-single", "judge": "deepseek-v4-flash", "relevancy": 0.6687716042549668, "faithfulness": 0.5555555555555556}
+{"arm": "agent", "id": "11-single", "judge": "deepseek-v4-flash", "relevancy": 0.672179538731044, "faithfulness": 1.0}

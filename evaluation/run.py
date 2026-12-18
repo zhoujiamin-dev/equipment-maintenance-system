@@ -107,6 +107,7 @@ async def main():
         answer_n=len(answers),recall_at_5=mean(r["hit"] for r in retrieval),
         mrr=mean(1/r["rank"] if r["rank"] else 0 for r in retrieval),
         unquoted_cause_rate=mean(not r["grounded"] for r in answers),
+        behavior=mean(bool(r["behavior"]) for r in rows),
         completed=mean(r["completed"] for r in rows),selection=mean(r["selection"] for r in rows),
         simulated_tool_success=1-sum(len(r["failed"]) for r in rows)/sum(len(r["tools"]) for r in rows),
         latency_ms={str(p):samples[math.ceil(len(rows)*p/100)-1] for p in (50,95,99)},

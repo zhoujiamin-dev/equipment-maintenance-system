@@ -46,6 +46,8 @@ async def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--judge",action="store_true")
     parser.add_argument("--trace",action="store_true")
+    parser.add_argument("--ids", nargs="+", help="Subset of single-turn case IDs")
+    parser.add_argument("--output",type=Path,default=Path("evaluation/connected.local.jsonl"))
     args=parser.parse_args()
     if os.environ.get("LAB_DISPOSABLE")!="yes":
         raise RuntimeError("Use an isolated deployment: V1 writes analysis records")
@@ -65,10 +67,10 @@ async def main():
         relevance=AnswerRelevancy(llm=llm,embeddings=embedding_factory("openai",model="text-embedding-3-small",client=judge))
     async with httpx.AsyncClient(base_url=os.environ["LAB_URL"],timeout=80,trust_env=False,
                                  headers={"Authorization":"Bearer "+os.environ["LAB_TOKEN"]}) as client:
-        with Path("evaluation/connected.local.jsonl").open("x",encoding="utf8") as out:
+        with args.output.open("x",encoding="utf8") as out:
             for line in Path("evaluation/cases.jsonl").read_text(encoding="utf8").splitlines():
                 case=json.loads(line)
-                if case["mode"]!="single":
+                if case["mode"]!="single" or (args.ids and case["id"] not in args.ids):
                     continue
                 for arm in ("direct","v1","hybrid","agent"):
                     try:
@@ -84,4 +86,7 @@ async def main():
 
 
 if __name__=="__main__":
+    import sys
+    if sys.platform=="win32":
+        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
     asyncio.run(main())
