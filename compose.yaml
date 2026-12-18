@@ -12,7 +12,8 @@ services:
       - ./backend/equipment-server/equipment_db.sql:/docker-entrypoint-initdb.d/00.sql:ro
       - ./backend/equipment-server/sql/001_orders.sql:/docker-entrypoint-initdb.d/01.sql:ro
       - ./backend/equipment-server/sql/002_tools.sql:/docker-entrypoint-initdb.d/02.sql:ro
-      - ./backend/equipment-server/sql/demo.sql:/docker-entrypoint-initdb.d/03.sql:ro
+      - ./backend/equipment-server/sql/003_approval.sql:/docker-entrypoint-initdb.d/03.sql:ro
+      - ./backend/equipment-server/sql/demo.sql:/docker-entrypoint-initdb.d/04.sql:ro
     networks: [business]
     healthcheck:
       test: ["CMD-SHELL","mysql -h127.0.0.1 -u equipment -p$$MYSQL_PASSWORD equipment_db -e 'SELECT id FROM order_confirmation LIMIT 1'"]
@@ -55,7 +56,7 @@ services:
       AGENT_URL: http://agent:8000
       PGVECTOR_URL: jdbc:postgresql://pg:5432/equipment_rag
       PGVECTOR_PASSWORD: ${PGVECTOR_PASSWORD}
-      EMBEDDING_URL: http://models:8001/embed
+      EMBEDDING_URL: ${EMBEDDING_URL:-http://models:8001/embed}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
     networks: [business, ai]
     depends_on:

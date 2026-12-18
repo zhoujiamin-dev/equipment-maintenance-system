@@ -79,3 +79,14 @@ async def test_resume(tmp_path,decision):
         assert (await last(key))["stage"]=="result"
         assert (await last(key))["stage"]=="error"
         assert call.await_count == int(decision=="confirm")
+
+
+@pytest.mark.asyncio
+async def test_outside_scope_short_circuits_without_business_calls():
+    from langgraph.checkpoint.memory import InMemorySaver
+    call=AsyncMock()
+    graph=build(None,call,Harness(),InMemorySaver())
+    state=await graph.ainvoke(dict(intent="ask",message="空压机振动",device=3),
+                             {"configurable":{"thread_id":"scope"}})
+    assert "不足" in state["answer"] and not state["report"]
+    call.assert_not_awaited()

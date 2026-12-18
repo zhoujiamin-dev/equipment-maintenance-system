@@ -45,6 +45,9 @@ public class McpTools {
                 var g = (AgentSecurity.Delegation)ctx.get("grant");
                 if (field.equals("device") && ((Number)v).longValue() != g.device()) throw new IllegalArgumentException();
                 Object result = tools.invoke(g,name,v);
+                org.slf4j.LoggerFactory.getLogger(McpTools.class).info(
+                        "request_id={} trace_id={} session_id={} actor={} tool={} success=true",
+                        g.trace(),g.trace(),g.session(),g.actor(),name);
                 return CallToolResult.builder().addTextContent(json.writeValueAsString(result)).isError(false).build();
             } catch (Exception ex) {
                 org.slf4j.LoggerFactory.getLogger(McpTools.class).warn("tool={} failure={}",name,ex.getClass().getSimpleName());

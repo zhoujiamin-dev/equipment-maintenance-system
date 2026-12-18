@@ -18,13 +18,13 @@ import java.util.concurrent.ConcurrentHashMap;
 
 @Configuration
 public class AgentSecurity {
-    public record Delegation(long actor, UUID session, UUID approved, String digest, long device, String role, long expires) {}
+    public record Delegation(long actor, UUID session, UUID approved, String digest, long device, String role, UUID trace, long expires) {}
     private final Map<String,Delegation> grants = new ConcurrentHashMap<>();
 
-    public String issue(long actor, UUID session, UUID approved, String digest, long device, String role) {
+    public String issue(long actor, UUID session, UUID approved, String digest, long device, String role, UUID trace) {
         grants.values().removeIf(g -> g.expires() <= System.currentTimeMillis());
         String token = UUID.randomUUID().toString();
-        grants.put(token, new Delegation(actor, session, approved, digest, device, role, System.currentTimeMillis()+90000));
+        grants.put(token, new Delegation(actor, session, approved, digest, device, role, trace, System.currentTimeMillis()+90000));
         return token;
     }
 
@@ -40,6 +40,9 @@ public class AgentSecurity {
                     .requestMatchers("/mcp","/internal/draft").hasRole("AGENT")
                     .requestMatchers("/knowledge-vector/**", "/parts/save").hasRole("ADMIN")
                     .requestMatchers(org.springframework.http.HttpMethod.DELETE, "/**").hasRole("ADMIN")
+                    .requestMatchers("/agent/stream").hasAnyRole("WORKER","ADMIN","VIEWER")
+                    .requestMatchers(org.springframework.http.HttpMethod.GET,"/equipment/**","/work-order/**","/parts/**")
+                        .hasAnyRole("WORKER","ADMIN","VIEWER")
                     .anyRequest().hasAnyRole("WORKER","ADMIN"))
                 .addFilterBefore(new OncePerRequestFilter() {
                     @Override protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res,

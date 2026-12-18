@@ -8,6 +8,8 @@ from pathlib import Path
 import re
 
 import httpx
+import psycopg
+import logging
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_core.documents import Document
 from rank_bm25 import BM25Plus
@@ -46,7 +48,7 @@ def rrf(*rankings):
 
 
 async def model_service(route,body):
-    async with httpx.AsyncClient(timeout=20,trust_env=False) as client:
+    async with httpx.AsyncClient(timeout=httpx.Timeout(12,connect=3),trust_env=False) as client:
         return (await client.post(os.environ["BGE_URL"]+route,json=body)).raise_for_status().json()
 
 
@@ -55,7 +57,7 @@ async def index(root=ROOT):
     docs = list(documents(root))
     if not docs:
         raise ValueError("Empty source directory, index unchanged")
-    async with await psycopg.AsyncConnection.connect(os.environ["KNOWLEDGE_URL"]) as conn:
+    async with await psycopg.AsyncConnection.connect(os.environ["KNOWLEDGE_URL"],connect_timeout=4) as conn:
         await conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
         await conn.execute("""CREATE TABLE IF NOT EXISTS maintenance_v2(
             source text, chunk int, checksum text, doc jsonb, embedding vector(512), PRIMARY KEY(source,chunk))""")
@@ -75,12 +77,12 @@ async def index(root=ROOT):
                                    (source,doc["chunk"],doc["checksum"],json.dumps(doc),json.dumps(v)))
 
 
-async def search(query,kind="",model="",version=""):
-    hybrid = bool(os.getenv("KNOWLEDGE_URL") and os.getenv("BGE_URL"))
+async def search(query,kind="",model="",version="",*,local=False):
+    hybrid = not local and bool(os.getenv("KNOWLEDGE_URL") and os.getenv("BGE_URL"))
     if hybrid:
         import psycopg
         vector = (await model_service("/embed",{"texts":[query]}))["vectors"][0]
-        async with await psycopg.AsyncConnection.connect(os.environ["KNOWLEDGE_URL"]) as db:
+        async with await psycopg.AsyncConnection.connect(os.environ["KNOWLEDGE_URL"],connect_timeout=4) as db:
             rows = await (await db.execute("SELECT doc FROM maintenance_v2 ORDER BY embedding <=> %s::vector",
                                            (json.dumps(vector),))).fetchall()
         docs = [r[0] for r in rows]
@@ -142,17 +144,33 @@ async def report(s,guard):
     if INJECTION.search(fault) or any(x in fault for x in ("空压机","空调","机器人")):
         return refusal
     query = kind+" "+fault
-    docs = await search(query,kind or "通用")
+    hybrid = bool(os.getenv("KNOWLEDGE_URL") and os.getenv("BGE_URL"))
+    mode = "BGE 混检" if hybrid else "本地 BM25"
+
+    async def retrieve(text):
+        nonlocal hybrid, mode
+        try:
+            return await search(text, kind or "通用", device.get("model"), local=not hybrid)
+        except (httpx.HTTPError, psycopg.Error, KeyError, ValueError, TimeoutError) as exc:
+            if not hybrid:
+                raise
+            logging.warning("retrieval_fallback reason=%s",type(exc).__name__)
+            hybrid = False
+            mode = "本地 BM25 · 混检不可用"
+            return await search(text, kind or "通用", device.get("model"), local=True)
+
+    docs = await retrieve(query)
     if not docs:
-        guard.step("rewrite")
-        docs = await search(query.replace("温升","温度升高").replace("震动","振动").replace("发热","温度过高"),kind or "通用")
+        rewritten = query.replace("温升","温度升高").replace("震动","振动").replace("发热","温度过高")
+        if rewritten != query:
+            guard.step("rewrite")
+            docs = await retrieve(rewritten)
     causes = lines(docs,"可能原因")
     # Rank extractive fallback by character bigram overlap rather than document order.
     terms = set(tokens(fault))
     causes.sort(key=lambda x:len(terms.intersection(tokens(x))),reverse=True)
     if not causes:
         return refusal
-    mode = "BGE 混检" if os.getenv("KNOWLEDGE_URL") and os.getenv("BGE_URL") else "本地 BM25"
     if os.getenv("DEEPSEEK_API_KEY"):
         try:
             causes = await select_causes(fault,causes,evidence_context(s),guard)
@@ -172,4 +190,7 @@ async def report(s,guard):
 
 
 if __name__=="__main__":
+    import sys
+    if sys.platform=="win32":
+        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
     asyncio.run(index())

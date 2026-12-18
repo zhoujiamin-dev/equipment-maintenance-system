@@ -1,0 +1,64 @@
+"""Isolated pgvector schema + real BGE services. Does not modify the live index."""
+import asyncio
+import os
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from uuid import uuid4
+import json
+import shutil
+
+import psycopg
+from psycopg.conninfo import make_conninfo
+from psycopg import sql
+
+from agent.retrieval import ROOT, index, search
+
+
+async def verify():
+    if not __debug__ or os.getenv("LAB_DISPOSABLE") != "yes" or not os.getenv("BGE_URL"):
+        raise RuntimeError("Set LAB_DISPOSABLE=yes with a dedicated PostgreSQL DB and BGE_URL")
+    base = os.environ["KNOWLEDGE_URL"]
+    schema = "test_" + uuid4().hex
+    name = sql.Identifier(schema)
+    async with await psycopg.AsyncConnection.connect(base, autocommit=True) as conn:
+        await conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
+        await conn.execute(sql.SQL("CREATE SCHEMA {}").format(name))
+        try:
+            os.environ["KNOWLEDGE_URL"] = make_conninfo(base, options=f"-csearch_path={schema},public")
+            await conn.execute(sql.SQL("SET search_path TO {},public").format(name))
+
+            async def rows():
+                result = await conn.execute("SELECT source,chunk,xmin::text,vector_dims(embedding) FROM maintenance_v2 ORDER BY 1,2")
+                return await result.fetchall()
+
+            with TemporaryDirectory() as tmp:
+                src = Path(tmp)
+                for file in ROOT.glob("*.txt"):
+                    shutil.copyfile(file, src/file.name)
+                await index(src)
+                initial = await rows()
+                assert len(initial) >= 3 and all(r[3]==512 for r in initial)
+                await index(src)
+                assert await rows() == initial
+                hits = await search("水泵压力不足，流量下降","水泵")
+                assert hits and hits[0]["source"]=="pump_fault.txt"
+                (src/"motor_fault.json").write_text(json.dumps({"model":"M-100","version":"r2"}))
+                (src/"pump_fault.txt").unlink()
+                await index(src)
+                updated = await rows()
+                assert not any(r[0]=="pump_fault.txt" for r in updated)
+                assert next(r for r in initial if r[0]=="bearing_fault.txt") in updated
+                assert not await search("电机温度升高","电机","M-200","r2")
+                motor = await search("电机温度升高","电机","M-100","r2")
+                assert len(motor)==1 and motor[0]["version"]=="r2"
+                print("BGE 512, rerank, incremental skip, update, deletion, version and model checks passed")
+        finally:
+            os.environ["KNOWLEDGE_URL"] = base
+            await conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(name))
+
+
+if __name__=="__main__":
+    if sys.platform=="win32":
+        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+    asyncio.run(verify())

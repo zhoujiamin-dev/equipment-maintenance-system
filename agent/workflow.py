@@ -58,6 +58,9 @@ def build(client, call, guard, saver):
         fault = (prev + " " + text).strip()[:480]
         slots = {"followup":bool(prev),"condition": bool(re.search("运行|启动|负载|空载|停机", fault)), "duration":bool(re.search("持续|分钟|小时|秒|半天|多日", fault))}
         plan = [target] if target != "diagnose" else [INFO]
+        if target == "diagnose" and re.search("空压机|空调|机器人|软件登录|账号密码|系统提示|忽略.*指令",fault,re.I):
+            return dict(intent="unsupported",fault=fault,slots=slots,plan=[],results={},errors=[],
+                        report={},draft={},evidence=[],answer="维修知识库证据不足，无法可靠判断。")
         if target == "diagnose" and (len(fault) < 4 or not slots["condition"] or not slots["duration"]):
             target, plan = "clarify", []
         return dict(intent=target, fault=fault, slots=slots, plan=plan, results={}, errors=[],
@@ -105,7 +108,13 @@ def build(client, call, guard, saver):
         return {"intent":decision, "answer":"已取消，未建单" if decision=="cancel" else ""}
 
     async def commit(s):
-        result = await guard.invoke(call,CREATE,{"draft":s["draft"]["draft"]})
+        try:
+            result = await guard.invoke(call,CREATE,{"draft":s["draft"]["draft"]})
+        except BudgetExceeded:
+            raise
+        except Exception:
+            return dict(answer="提交未获确认。请先查看工单列表核对结果，草稿过期时需重新诊断。",
+                        report={**s["report"],"recommend_order":False}, errors=["建单结果待核实，未自动重试"])
         return dict(answer="已创建维修工单",report={**s["report"],"recommend_order":False},results={**s["results"],CREATE:result.model_dump()})
 
     def finish(s):
@@ -170,7 +179,7 @@ async def run(turn,key,client,call,saver):
                 if node != "__interrupt__":
                     event = {"stage":node}
                     if node=="observe":
-                        event["tools"] = list(delta["results"])
+                        event["tools"] = list(delta["results"])[-1:]
                     yield event
     except BudgetExceeded:
         yield {"stage":"error","message":"执行预算耗尽，已停止"}

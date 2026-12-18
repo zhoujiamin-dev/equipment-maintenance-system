@@ -74,7 +74,7 @@ public class JwtInterceptor implements HandlerInterceptor {
 
         request.setAttribute("actor", user.getId());
         request.setAttribute("role", role);
-        if (!"ADMIN".equals(role) && !"WORKER".equals(role)) {
+        if (!"ADMIN".equals(role) && !"WORKER".equals(role) && !"VIEWER".equals(role)) {
             response.sendError(403);
             return false;
         }

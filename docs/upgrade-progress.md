@@ -92,3 +92,10 @@
 
 - [x] 已重读五份协作文档，确认 codex/agent-v2 干净。隔离 MySQL 8.0.46 新数据目录、V1 → 001 → 002 → demo、Redis 7。原版本 scripts/order_regression.py 同键 24 次可复现业务码 409，数据库仅一张单。锁前与锁后重复查询可能命中 MyBatis 会话内空结果。
 - [x] WorkOrderService 只在提交后写 30 秒 ID 提示，命中时按 ID 核查数据库请求键及摘要。未命中只在设备锁后按请求键查询。DeviceCache 记录删除失败并在重连时先清旧值。mvn -o package 通过。增强 scripts/order_regression.py 核对待处理行。设备 4 无未结单时连续执行 check(url,token,4,db) 十轮，8 并发 × 每轮 24 请求均业务码 200。docker pause 隔离 Redis 后另跑一轮，再 unpause。每轮独立故障另建一单、同键改内容 409、错误版本拒绝、并发开始仅一次成功。SQL 核实共 22 行和 22 个不同键。Redis 恢复注入旧缓存后状态正确回源。单实例范围，跨实例布隆同步仍有限制。
+
+## 2026-12-18 · 32002f0 后的联调
+
+- [x] P3/P5/P6 后端增量 003_approval、AgentSecurity、McpTools、BusinessTools、AgentGateway、agent/{tools,workflow,retrieval}.py。Maven package 成功，pytest -q tests 12 通过。VIEWER 不可写。取消和确认分别留时间戳，确认失败不自动重试。测试覆盖混检断线保留筛选条件、库外问题提前拒答。
+- [x] P6 scripts/fetch_models.py 校验两组模型文件，models/server.py 加载本地权重，独立 pgvector pg16 跑 python -m scripts.hybrid_regression，512 维、实际精排、重复跳过、增删改、型号与版本检查通过。Compose 用同一 BGE 服务，python -m agent.retrieval 已建 V2 索引。
+- [x] P10 空白隔离卷启动 MySQL、Redis、pg、server、agent、web。修复 demo.sql 中文编码。Docker Desktop 在暂停后失去响应，重启后 docker compose up -d --build --wait 成功，原测试数据和索引仍在，容器访问模型 /health 返回 up。未连接用户原业务库。
+- [!] 目前是本机模型服务接入，尚未验证 hybrid 配置内模型镜像全自动下载。接着核对 UI 权限及取消审计。

@@ -12,6 +12,7 @@ from pydantic import BaseModel, PositiveInt, TypeAdapter
 class Device(BaseModel):
     id: PositiveInt
     equipmentName: str
+    model: str | None = None
     equipmentType: str | None
     status: str
 

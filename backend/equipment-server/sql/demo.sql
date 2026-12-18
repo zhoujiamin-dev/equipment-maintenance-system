@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 -- Empty V2 demo only. New users with no access to any pre-existing instance.
 INSERT INTO equipment(equipment_no,equipment_name,equipment_type,status,location)
 VALUES ('EM-V2-M','主轴电机','电机','正常','装配一线'),
@@ -13,3 +14,9 @@ INSERT INTO sys_user(username,password,nickname) VALUES
 INSERT INTO sys_user_role(user_id,role_id)
 SELECT u.id,r.id FROM sys_user u JOIN sys_role r ON
  (u.username='demo-worker' AND r.role_code='WORKER') OR (u.username='demo-admin' AND r.role_code='ADMIN');
+
+INSERT INTO sys_user(username,password,nickname) VALUES ('demo-viewer','$2a$12$0muQVZwx./SjXN6iuu13BOHJpupdkbDOqSxBifcijlMizsvYXH3Ya','演示观察员');
+INSERT INTO sys_user_role(user_id,role_id)
+SELECT u.id,r.id FROM sys_user u JOIN sys_role r ON r.role_code='VIEWER'
+WHERE u.username='demo-viewer';
+UPDATE equipment SET model='M-100' WHERE equipment_no='EM-V2-M';

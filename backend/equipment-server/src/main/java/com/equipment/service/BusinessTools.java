@@ -40,7 +40,15 @@ public class BusinessTools {
                 part.device,part.name,part.stock,part.stock);
     }
 
+    public boolean cancel(long actor, UUID session, long device, UUID id, String digest) {
+        return sql.update("""
+            UPDATE order_confirmation SET cancelled_at=COALESCE(cancelled_at,NOW())
+            WHERE id=? AND actor=? AND session_id=? AND device=? AND digest=? AND order_id IS NULL
+            """, id.toString(), actor, session.toString(), device, digest) == 1;
+    }
+
     public Map<String,Object> draft(Delegation g, Draft d) {
+        if (!Set.of("ADMIN","WORKER").contains(g.role())) throw new BusinessException(403,"无写权限");
         UUID id = UUID.randomUUID();
         sql.update("""
             INSERT INTO order_confirmation(id,actor,session_id,device,title,description,evidence,digest,expires)
@@ -78,7 +86,7 @@ public class BusinessTools {
         if (!id.equals(g.approved())) throw new BusinessException(403,"未授权草稿");
         Draft d = sql.queryForObject("""
                 SELECT device,title,description,evidence FROM order_confirmation
-                WHERE id=? AND actor=? AND session_id=? AND order_id IS NULL AND expires>NOW() FOR UPDATE
+                WHERE id=? AND actor=? AND session_id=? AND order_id IS NULL AND cancelled_at IS NULL AND expires>NOW() FOR UPDATE
                 """, (rs,n) -> new Draft(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4)),
                 id.toString(),g.actor(),g.session().toString());
         if (d == null || !d.hash().equals(g.digest()) || d.device != g.device())
@@ -88,7 +96,7 @@ public class BusinessTools {
         order.setTitle(d.title);
         order.setDescription(d.description);
         Long created = orders.create(order,"agent",id.toString());
-        if (sql.update("UPDATE order_confirmation SET order_id=? WHERE id=? AND digest=? AND order_id IS NULL",
+        if (sql.update("UPDATE order_confirmation SET order_id=?,confirmed_at=NOW() WHERE id=? AND digest=? AND order_id IS NULL AND cancelled_at IS NULL AND expires>NOW()",
                 created,id.toString(),d.hash()) != 1) throw new BusinessException(409,"确认冲突");
         return Map.of("orderId",created);
     }

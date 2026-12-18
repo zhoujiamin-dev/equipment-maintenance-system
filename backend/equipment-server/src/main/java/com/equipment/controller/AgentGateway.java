@@ -1,6 +1,7 @@
 package com.equipment.controller;
 
 import com.equipment.config.AgentSecurity;
+import com.equipment.service.BusinessTools;
 import com.equipment.exception.BusinessException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
@@ -18,6 +19,7 @@ import java.util.*;
 public class AgentGateway {
     private final AgentSecurity security;
     private final ObjectMapper json;
+    private final BusinessTools tools;
     private final CircuitBreaker breaker = CircuitBreaker.of("agent",
             io.github.resilience4j.circuitbreaker.CircuitBreakerConfig.custom().slidingWindowSize(10)
                     .minimumNumberOfCalls(4).build());
@@ -26,7 +28,8 @@ public class AgentGateway {
     @Value("${AGENT_URL:http://127.0.0.1:8000}") String url;
     @Value("${AGENT_SECRET:}") String secret;
 
-    public AgentGateway(AgentSecurity security, ObjectMapper json) {
+    public AgentGateway(AgentSecurity security, ObjectMapper json, BusinessTools tools) {
+        this.tools = tools;
         this.security = security;
         this.json = json;
     }
@@ -36,9 +39,13 @@ public class AgentGateway {
     @PostMapping(value="/agent/stream", produces="text/event-stream;charset=UTF-8")
     public StreamingResponseBody stream(@RequestAttribute("actor") Long actor, @RequestAttribute("role") String role,
                                         @RequestBody Turn turn, jakarta.servlet.http.HttpServletResponse response) {
-        if (turn.session_id == null || turn.device <= 0 || turn.message == null || turn.message.length() > 480 ||
+        if (turn.action == null || turn.session_id == null || turn.device <= 0 || turn.message == null || turn.message.length() > 480 ||
                 !Set.of("ask","order","confirm","cancel","restore").contains(turn.action))
             throw new BusinessException(400, "无效会话");
+        if ("VIEWER".equals(role) && !Set.of("ask","restore").contains(turn.action)) {
+            response.setStatus(403);
+            return out -> {};
+        }
         boolean confirm = turn.action.equals("confirm");
         if ((confirm || turn.action.equals("cancel")) && (turn.draft == null || turn.digest == null))
             throw new BusinessException(400, "缺少草稿凭证");
@@ -48,7 +55,11 @@ public class AgentGateway {
         response.setHeader("X-Accel-Buffering","no");
         return out -> {
             UUID request = UUID.randomUUID();
-            String grant = security.issue(actor,turn.session_id,confirm ? turn.draft : null,turn.digest,turn.device,role);
+            if (turn.action.equals("cancel") && !tools.cancel(actor,turn.session_id,turn.device,turn.draft,turn.digest)) {
+                out.write("data: {\"stage\":\"error\",\"message\":\"草稿无效或已提交，请核对工单\"}\n\n".getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            String grant = security.issue(actor,turn.session_id,confirm ? turn.draft : null,turn.digest,turn.device,role,request);
             var log = LoggerFactory.getLogger(AgentGateway.class);
             log.info("request_id={} trace_id={} session_id={} action={}",request,request,turn.session_id,turn.action);
             try {

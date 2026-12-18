@@ -21,6 +21,9 @@ public class Equipment {
     private String equipmentName;
 
     private String equipmentType;
+    private String model;
+    public String getModel() { return model; }
+    public void setModel(String value) { this.model = value; }
 
     private String manufacturer;
 
