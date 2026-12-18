@@ -22,7 +22,7 @@ const key='maintenance.sessions.'+localStorage.getItem('userId')
 type Session={id:string;device:number;date:string}
 const sessions=ref<Session[]>(JSON.parse(localStorage.getItem(key)||'[]'))
 const session=ref(crypto.randomUUID() as string)
-const labels:Record<string,string>={connected:'已连接业务工具',identify:'识别故障信息',observe:'读取业务记录',
+const labels:Record<string,string>={connected:'已连接业务工具',identify:'识别故障信息',observe:'读取业务记录',assess:'核对工具结果',
 diagnose:'核对维修资料',draft:'已生成草稿',approve:'已处理确认',commit:'已处理建单请求',finish:'本轮结束',
 get_device_info:'设备档案',query_spare_parts:'备件库存',search_maintenance_history:'维修历史',
 get_repair_order:'工单详情',create_repair_order:'建单结果'}
@@ -41,11 +41,15 @@ async function open(s:Session){
  session.value=s.id
  await send('restore')
 }
-function receive(data:Result & {stage:string;message?:string;tools?:string[];ok?:boolean}){
+function receive(data:Result & {stage:string;message?:string;tools?:string[];ok?:boolean;plan?:string[]}){
  if(data.stage==='error'){ problem.value=data.message || '任务失败';return }
  if(data.stage==='result'){
    result.value=data
    dialog.value=!!data.draft
+   return
+ }
+ if(data.stage==='identify' && data.plan?.length) {
+   phases.value.push('计划　'+data.plan.map(t=>labels[t]).join(' → '))
    return
  }
  phases.value.push(data.stage==='observe'? (data.tools||[]).map(t=>labels[t]+(data.ok===false?'失败':'')).join(' · ') : labels[data.stage]||data.stage)

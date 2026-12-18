@@ -59,35 +59,38 @@ public class AgentGateway {
                 out.write("data: {\"stage\":\"error\",\"message\":\"草稿无效或已提交，请核对工单\"}\n\n".getBytes(StandardCharsets.UTF_8));
                 return;
             }
-            String grant = security.issue(actor,turn.session_id,confirm ? turn.draft : null,turn.digest,turn.device,role,request);
             var log = LoggerFactory.getLogger(AgentGateway.class);
             log.info("request_id={} trace_id={} session_id={} action={}",request,request,turn.session_id,turn.action);
             try {
                 if (secret.isBlank() || !limiter.acquirePermission()) throw new IllegalStateException();
-                breaker.executeCallable(() -> {
-                    HttpURLConnection conn = (HttpURLConnection) URI.create(url + "/stream").toURL().openConnection();
-                    try {
-                        conn.setInstanceFollowRedirects(false);
-                        conn.setDoOutput(true);
-                        conn.setConnectTimeout(2500);
-                        conn.setReadTimeout(65000);
-                        conn.setRequestProperty("Content-Type","application/json");
-                        conn.setRequestProperty("X-Agent-Secret",secret);
-                        conn.setRequestProperty("X-Grant",grant);
-                        conn.setRequestProperty("X-Actor",actor.toString());
-                        conn.setRequestProperty("X-Request-Id",request.toString());
-                        try (var body = conn.getOutputStream()) { json.writeValue(body,turn); }
-                        try (var in = conn.getInputStream()) {
-                            byte[] buf = new byte[4096];
-                            for (int n; (n=in.read(buf)) != -1;) { out.write(buf,0,n); out.flush(); }
-                        }
-                        return true;
-                    } finally { conn.disconnect(); }
-                });
+                String grant = security.issue(actor,turn.session_id,confirm ? turn.draft : null,
+                        turn.digest,turn.device,role,request);
+                try {
+                    breaker.executeCallable(() -> {
+                        HttpURLConnection conn = (HttpURLConnection) URI.create(url + "/stream").toURL().openConnection();
+                        try {
+                            conn.setInstanceFollowRedirects(false);
+                            conn.setDoOutput(true);
+                            conn.setConnectTimeout(2500);
+                            conn.setReadTimeout(65000);
+                            conn.setRequestProperty("Content-Type","application/json");
+                            conn.setRequestProperty("X-Agent-Secret",secret);
+                            conn.setRequestProperty("X-Grant",grant);
+                            conn.setRequestProperty("X-Actor",actor.toString());
+                            conn.setRequestProperty("X-Request-Id",request.toString());
+                            try (var body = conn.getOutputStream()) { json.writeValue(body,turn); }
+                            try (var in = conn.getInputStream()) {
+                                byte[] buf = new byte[4096];
+                                for (int n; (n=in.read(buf)) != -1;) { out.write(buf,0,n); out.flush(); }
+                            }
+                            return true;
+                        } finally { conn.disconnect(); }
+                    });
+                } finally { security.revoke(grant); }
             } catch (Exception ex) {
                 log.warn("request_id={} agent_failure={}",request,ex.getClass().getSimpleName());
                 out.write("data: {\"stage\":\"error\",\"message\":\"诊断暂不可用，可手工报修或恢复会话核对结果\"}\n\n".getBytes(StandardCharsets.UTF_8));
-            } finally { security.revoke(grant); }
+            }
         };
     }
 }

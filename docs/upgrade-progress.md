@@ -143,3 +143,9 @@
 
 - [!] 提取 modules.approval.ApprovalService 与 modules.equipment.EquipmentEdit。以草稿 UUID 为操作号，新增内部和用户回执，Agent 在断线、恢复与确认失败时核对 MySQL 结果。已关联回执的工单禁止删除。增量 004 创建失效队列与反馈表，尚未应用到原演示库。
 - [x] Maven -o package 2/2，pytest 18 通过（含三种终态恢复不执行写入），migration_regression.py 隔离 V1→004 通过。下一步双实例联调核实跨进程回执和编辑状态保护。
+
+### V2.5 · A3 / A4 / A6 / A1 · 54995be
+
+- [x] GrantStore Redis 短授权按主体共享限流，DeviceCache 共享短租约、布隆提示、负缓存、Lua 校验持有者、提交后删除并按 MySQL 队列重投。agent/runtime.py 每进程连接池，同会话绑定 PG 连接级锁。双进程首次建表复现阻塞锁与并发建索引死锁，改用有界 try-lock 轮询。scripts/session_regression.py 在空 schema 并行初始化、争用、释放通过。
+- [x] em25lab 临时 MySQL/PG 和独立 Redis，Java 48080/48081、Agent 48000/48002，MCP 回调到第二台 Java。scripts/cluster_regression.py 交替实例确认、丢弃回执、恢复、再确认仍为 #5，跨账号查回执失败、设备资料不能覆盖故障状态，切换实例流转和缓存刷新通过。approval_regression.py 通过。暂停隔离 Redis，Agent 降级，order_regression.check 设备 5 同键 24 次均成功，仅 #6，独立故障 #7，恢复后失效队列 0。缓存失效为最终一致，重连至重投之间仍有短暂旧值窗口。
+- [!] A1 agent/planner.py、workflow.py、DiagnosisView 实现组合任务规划与结果检查，模型只能排列允许的只读任务，条件任务按真实结果跳过。pytest 21 项通过，真实模型和新版 UI 待后续联调。

@@ -10,7 +10,9 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-app = FastAPI(title="设备诊断 Agent")
+from agent.runtime import lifespan, BusySession
+
+app = FastAPI(title="设备诊断 Agent", lifespan=lifespan)
 capacity = asyncio.Semaphore(int(os.getenv("MAX_ACTIVE", "8")))
 active = set()
 log = logging.getLogger("uvicorn.error")
@@ -55,6 +57,9 @@ async def stream(turn: Turn, x_agent_secret: str = Header(), x_grant: str = Head
                 async for event in execute(turn, key, x_grant):
                     audit(event["stage"], tools=event.get("tools",[]), budget=event.get("budget",{}))
                     yield frame(event)
+        except BusySession:
+            audit("busy")
+            yield frame({"stage":"error","message":"会话正在其他实例处理，请稍后恢复"})
         except Exception as exc:
             audit("error",failure=type(exc).__name__)
             yield frame({"stage": "error", "message": "任务中断，请恢复会话核对进度或手工报修"})

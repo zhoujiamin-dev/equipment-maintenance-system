@@ -6,6 +6,7 @@ langgraph-checkpoint-postgres==3.3.0
 langgraph-checkpoint-sqlite==3.2.0
 langchain-text-splitters==1.2.0
 psycopg[binary]==3.3.10
+psycopg-pool==3.3.4
 mcp==1.30.0
 httpx>=0.28,<1
 pydantic>=2.11,<3

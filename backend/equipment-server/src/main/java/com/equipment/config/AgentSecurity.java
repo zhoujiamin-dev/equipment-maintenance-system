@@ -14,21 +14,21 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
+import com.equipment.modules.approval.GrantStore;
 
 @Configuration
 public class AgentSecurity {
     public record Delegation(long actor, UUID session, UUID approved, String digest, long device, String role, UUID trace, long expires) {}
-    private final Map<String,Delegation> grants = new ConcurrentHashMap<>();
+    private final GrantStore grants;
+
+    public AgentSecurity(GrantStore grants) { this.grants = grants; }
 
     public String issue(long actor, UUID session, UUID approved, String digest, long device, String role, UUID trace) {
-        grants.values().removeIf(g -> g.expires() <= System.currentTimeMillis());
-        String token = UUID.randomUUID().toString();
-        grants.put(token, new Delegation(actor, session, approved, digest, device, role, trace, System.currentTimeMillis()+90000));
-        return token;
+        return grants.issue(new Delegation(actor, session, approved, digest, device, role, trace,
+                System.currentTimeMillis() + 90000));
     }
 
-    public void revoke(String token) { grants.remove(token); }
+    public void revoke(String token) { grants.revoke(token); }
 
     @Bean
     SecurityFilterChain security(HttpSecurity http, JwtInterceptor jwt) throws Exception {

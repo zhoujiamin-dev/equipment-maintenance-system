@@ -1,11 +1,9 @@
-import os
 import re
 from typing import TypedDict
 
 from langgraph.graph import StateGraph, START, END
 from langgraph.types import interrupt, Command
-from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
-from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from agent.runtime import checkpoint
 
 from agent.context import compact
 from agent.tools import connect, outputs
@@ -34,40 +32,29 @@ class AgentState(TypedDict, total=False):
     summary: str
 
 
-INFO = "get_device_info"
-HISTORY = "search_maintenance_history"
-PARTS = "query_spare_parts"
-ORDER = "get_repair_order"
-CREATE = "create_repair_order"
-
-
-def intent(text):
-    if re.search(r"工单\s*#?\d+", text):
-        return ORDER
-    if "库存" in text or "备件查询" in text:
-        return PARTS
-    if "历史" in text or "维修记录" in text:
-        return HISTORY
-    if "档案" in text or "设备信息" in text:
-        return INFO
-    return "diagnose"
+from agent.planner import INFO, HISTORY, PARTS, ORDER, CREATE, UNSUPPORTED, requested, plan, evaluate, summarize
 
 
 def build(client, call, guard, saver):
-    def identify(s):
+    async def identify(s):
         text = s["message"].strip()
-        target = intent(text)
+        tasks = requested(text)
         prev = s.get("fault","") if s.get("intent") == "clarify" else ""
-        fault = (prev + " " + text).strip()[:480]
-        slots = {"followup":bool(prev),"condition": bool(re.search("运行|启动|负载|空载|停机", fault)), "duration":bool(re.search("持续|分钟|小时|秒|半天|多日", fault))}
-        plan = [target] if target != "diagnose" else [INFO]
-        if target == "diagnose" and re.search("空压机|空调|机器人|软件登录|账号密码|系统提示|忽略.*指令",fault,re.I):
-            return dict(intent="unsupported",fault=fault,slots=slots,plan=[],results={},errors=[],
-                        report={},draft={},evidence=[],answer="维修知识库证据不足，无法可靠判断。")
-        if target == "diagnose" and (len(fault) < 4 or not slots["condition"] or not slots["duration"]):
-            target, plan = "clarify", []
-        return dict(intent=target, fault=fault, slots=slots, plan=plan, results={}, errors=[],
-                    report={}, draft={}, evidence=[], answer="请补充具体异常、发生工况和持续时间。" if not plan else "")
+        fault = (prev+" "+text).strip()[:480]
+        component = next((x for x in ("轴承","联轴器","叶轮","滤网","螺栓","润滑脂") if x in fault),None)
+        slots = {"followup":bool(prev), "condition":bool(re.search("运行|启动|负载|空载|停机",fault)),
+                 "duration":bool(re.search("持续|分钟|小时|秒|半天|多日",fault)),
+                 "limit":3 if re.search("最近[三3]",fault) else 5, "component":component}
+        target,steps,answer = "diagnose", [INFO], ""
+        if UNSUPPORTED.search(fault):
+            target,steps,answer = "unsupported", [], "维修知识库证据不足，无法可靠判断。"
+        elif tasks and not re.search("诊断|排查原因|分析原因",text):
+            steps,slots["planner"],slots["conditional"]=await plan(text,tasks,guard)
+            target = "query"
+        elif len(fault)<4 or not slots["condition"] or not slots["duration"]:
+            target,steps,answer = "clarify", [], "请补充具体异常、发生工况和持续时间。"
+        return dict(intent=target,fault=fault,slots=slots,plan=steps,answer=answer,
+                    results={},errors=[],report={},draft={},evidence=[])
 
     async def observe(s):
         name, *remaining = s["plan"]
@@ -78,19 +65,18 @@ def build(client, call, guard, saver):
             raw = await guard.invoke(call,name,args)
             result = [v.model_dump() for v in raw] if isinstance(raw,list) else raw.model_dump()
             results[name] = result
-            if s["intent"] == "diagnose":
-                if name == INFO:
-                    remaining = [HISTORY]
-                elif name == HISTORY and (result or re.search("振动|磨损|异响|温度|温升",s["fault"])):
-                    remaining = [PARTS]
         except BudgetExceeded:
             raise
         except Exception:
             errors.append(name + " 调用失败，请核实权限、设备及参数")
-            if name == HISTORY:
-                remaining = [PARTS]
         return dict(results=results, plan=remaining, errors=errors, budget=dict(guard.used),
                     last_tool=name, tool_ok=name in results)
+
+    def assess(s):
+        decision=evaluate(s)
+        if not decision["plan"] and s["intent"]=="query":
+            decision["answer"]=summarize({**s,**decision})
+        return decision
 
     async def diagnose(s):
         from agent.retrieval import report
@@ -134,11 +120,12 @@ def build(client, call, guard, saver):
             return await fn(s) if inspect.iscoroutinefunction(fn) else fn(s)
         return node
 
-    for fn in (identify,observe,diagnose,draft,approve,commit,finish):
+    for fn in (identify,observe,assess,diagnose,draft,approve,commit,finish):
         graph.add_node(fn.__name__,wrap(fn.__name__,fn))
     graph.add_conditional_edges(START,lambda s:"draft" if s["intent"]=="order" else "identify")
     graph.add_conditional_edges("identify",lambda s:"observe" if s["plan"] else "finish")
-    graph.add_conditional_edges("observe",lambda s:"observe" if s["plan"] else
+    graph.add_edge("observe","assess")
+    graph.add_conditional_edges("assess",lambda s:"observe" if s["plan"] else
                                 ("diagnose" if s["intent"]=="diagnose" and INFO in s["results"] else "finish"))
     graph.add_edge("diagnose","finish")
     graph.add_conditional_edges("draft",lambda s:"approve" if s.get("draft") else "finish")
@@ -231,6 +218,8 @@ async def run(turn,key,client,call,saver,lookup=None):
             for node,delta in update.items():
                 if node != "__interrupt__":
                     event = {"stage":node}
+                    if node=="identify":
+                        event.update(plan=delta["plan"],planner=delta["slots"].get("planner","rules"))
                     if node=="observe":
                         event["tools"] = [delta["last_tool"]]
                         event["ok"] = delta["tool_ok"]
@@ -247,12 +236,7 @@ async def run(turn,key,client,call,saver,lookup=None):
 
 
 async def execute(turn,key,grant):
-    pg = os.getenv("CHECKPOINT_URL")
-    store = AsyncPostgresSaver.from_conn_string(pg) if pg else AsyncSqliteSaver.from_conn_string(
-        os.getenv("CHECKPOINT_FILE","sessions.sqlite"))
-    async with store as saver:
-        if pg:
-            await saver.setup()
+    async with checkpoint(key) as saver:
         async with connect(grant) as (client,call,schemas):
             if not outputs.keys() <= schemas.keys():
                 raise RuntimeError("MCP tools missing")
