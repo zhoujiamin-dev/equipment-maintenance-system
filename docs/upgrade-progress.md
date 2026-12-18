@@ -78,3 +78,11 @@
 
 - [x] evaluation/generate.py、run.py、cases.jsonl、两轮原始与汇总和 [评测记录](evaluation.md)。python -m evaluation.run 两次，测试替身和 BM25 的 300 条组合回归从 221 到 270 通过。改动仅在候选排序、追问和重复申请防护。pytest 10 通过。
 - [!] 独立场景只有 15 种，30 条库外或不相关用例未通过，不能按 300 条独立真实业务评测验收。compare.py --help 通过，连接实验及 RAGAS、LangSmith 实测待补。
+
+
+## 2026-12-18 · 用户要求暂停，先清理 C 盘
+
+- [-] P10 暂停于 1deaeaf 后的部署文件。已编写根 compose.yaml、.env.example、Dockerfile、sql/demo.sql、sql/pg.sql 和 scripts/*.ps1，docker compose --profile hybrid config --quiet 通过。演示用户登录成功，备件写入 ADMIN 200、WORKER 403。未构建整套镜像。待写中文 README、启动排错、API 与面试指南，核对 .dockerignore 和脚本。
+- [x] P5 补测真实跨账号确认及过期草稿均未生成工单，未知空压机振动拒答。过期时 UI 当前仅报告中断。
+- [!] P1.1 后续启用 Redis 的同键并发复测出现部分 409（有请求返回 ID 10011）。未核对该轮总行数。撤回通过标记。优先检查 WorkOrderService.create 在 Redis 标记已存在时读取 previous() 的时机、事务隔离与设备锁，复测同键并发、冲突载荷及断 Redis，不得只看早期成功记录。
+- [-] 下次先读五份文档，检查 git log/status、磁盘余量。仅使用隔离实例，所有本轮测试进程已停止，临时库不作为下次依赖。禁止在原有业务库导入 equipment_db.sql。按脚本重建测试环境，先复跑 scripts/order_regression.py 再继续 P10。

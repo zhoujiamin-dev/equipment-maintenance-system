@@ -1,0 +1,14 @@
+**
+!agent/
+!agent/*.py
+!agent/requirements.txt
+!models/
+!models/*.py
+!backend/
+!backend/equipment-server/
+!backend/equipment-server/src/
+!backend/equipment-server/src/main/
+!backend/equipment-server/src/main/resources/
+!backend/equipment-server/src/main/resources/knowledge/
+!backend/equipment-server/src/main/resources/knowledge/*.txt
+!backend/equipment-server/src/main/resources/knowledge/*.json
