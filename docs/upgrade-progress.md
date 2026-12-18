@@ -5,14 +5,14 @@
 - [x] P0 已审查、构建并实测维修历史基线，缓存和 AI 对照另列 P9。
 - [x] P1 工单与缓存
 - [!] P2 服务边界
-- [!] P3 MCP 与备件
-- [!] P4 诊断图
+- [x] P3 MCP 与备件
+- [x] P4 诊断图
 - [!] P5 预算和确认
-- [!] P6 混合检索
+- [x] P6 混合检索
 - [!] P7 记忆
-- [!] P8 前端
+- [x] P8 前端
 - [!] P9 评测
-- [-] P10 部署回归
+- [!] P10 默认部署已通过，可选模型镜像待复验
 
 ## 2026-12-18 · P0
 
@@ -111,3 +111,10 @@
 - [x] 在 7422128 业务代码上复核 evaluation.run 同一 300 行。行为 300/300，严格综合 255/300，45 条拒答未走固定工具序列。第二轮数据另存 second-*。本次保留失败样本，没有改动 cases.jsonl。
 - [x] 隔离库 V1 通过管理员 /knowledge-vector/rebuild 建 15 个片段。evaluation.compare 分两批覆盖所有 15 个单轮问题，四组 60 次真实返回。evaluation.judge 对固定 3 道题共 12 个回答调用 RAGAS + DeepSeek + BGE，evaluation.summarize 生成统计。原始 JSONL 仅含演示数据，报告见 evaluation.md。scripts.cache_bench 热设备读取 100/100，P95 16.549 ms。
 - [!] 没有 LangSmith 密钥，未向该平台发送数据。未验证独立真实业务样本、专家标注、V1 Token 降幅、全站 SLA 或通用无依据率。
+
+## 2026-12-18 · 0dbc5b4 后的 P10 验收
+
+- [x] scripts/migration_regression.py 在全新无网络临时 MySQL 中载入 V1 数据及追加工单，再逐一应用 001–003。核对 2 用户、2 原角色、2 关联、1 设备、4 单、5 分析原值均保留，新增 VIEWER，旧单版本 0。
+- [x] 新增 HealthController、Compose 健康检查和 start.ps1 -Offline。独立项目 maintenance-v2-demo 空白卷启动，脚本生成本地 .env。首次 Java 探针误连 PG 返回 503，修正为业务 DataSource 后再次运行 scripts/start.ps1 -Maven 本机Maven路径 -Offline，Maven 2/2，六个服务均 healthy，GET /health 为 up。未注入模型密钥，scripts/approval_regression.py 报本地 BM25，订单数 1→1。scripts/browser_test.py 再次通过，演示工单 #5。
+- [x] README、api、operations、interview-guide、resume-verification 已写，架构、计划和验收清单同步。两个测试项目的 ID 相互独立，旧项目 emv2-r2 已停止并保留卷。默认演示从 http://localhost:5173 登录。
+- [!] 可选模型镜像、LangSmith 云端、规模评测仍需独立验收。下一步先补服务并发、预算截断和资料变更反例。

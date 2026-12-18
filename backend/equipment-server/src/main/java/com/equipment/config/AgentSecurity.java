@@ -36,7 +36,7 @@ public class AgentSecurity {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
                     .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
-                    .requestMatchers("/auth/login").permitAll()
+                    .requestMatchers("/auth/login","/health").permitAll()
                     .requestMatchers("/mcp","/internal/draft").hasRole("AGENT")
                     .requestMatchers("/knowledge-vector/**", "/parts/save").hasRole("ADMIN")
                     .requestMatchers(org.springframework.http.HttpMethod.DELETE, "/**").hasRole("ADMIN")
@@ -48,7 +48,7 @@ public class AgentSecurity {
                     @Override protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res,
                                                               FilterChain chain) throws IOException, ServletException {
                         String path = req.getServletPath();
-                        if (path.equals("/auth/login") || req.getMethod().equals("OPTIONS")) {
+                        if (path.equals("/health") || path.equals("/auth/login") || req.getMethod().equals("OPTIONS")) {
                             chain.doFilter(req,res);
                             return;
                         }

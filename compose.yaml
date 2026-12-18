@@ -16,7 +16,7 @@ services:
       - ./backend/equipment-server/sql/demo.sql:/docker-entrypoint-initdb.d/04.sql:ro
     networks: [business]
     healthcheck:
-      test: ["CMD-SHELL","mysql -h127.0.0.1 -u equipment -p$$MYSQL_PASSWORD equipment_db -e 'SELECT id FROM order_confirmation LIMIT 1'"]
+      test: ["CMD-SHELL","MYSQL_PWD=$$MYSQL_PASSWORD mysql -h127.0.0.1 -u equipment equipment_db -e 'SELECT id FROM order_confirmation LIMIT 1'"]
       interval: 5s
       timeout: 4s
       retries: 30
@@ -59,6 +59,11 @@ services:
       EMBEDDING_URL: ${EMBEDDING_URL:-http://models:8001/embed}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
     networks: [business, ai]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "3", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 4s
+      retries: 12
     depends_on:
       mysql: {condition: service_healthy}
   agent:
@@ -91,6 +96,11 @@ services:
   web:
     build: ./frontend/equipment-maintenance-web
     ports: ["127.0.0.1:5173:80"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 4s
+      retries: 10
   models:
     profiles: ["hybrid"]
     build:
@@ -98,6 +108,11 @@ services:
       dockerfile: models/Dockerfile
     networks: [ai]
     volumes: [weights:/root/.cache/huggingface]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request as u;u.urlopen('http://localhost:8001/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 60
 networks:
   business: {internal: true}
   ai: {}

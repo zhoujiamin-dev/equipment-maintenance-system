@@ -84,3 +84,13 @@ erDiagram
 ```
 
 工单待处理可开始或驳回，处理中可完成且须有结果。终态不可再流转。新报修同步设备故障，多单聚合优先维修中，其次故障，全部结束再恢复正常。数据库唯一键兜底，Redis 快速去重。
+
+## 落地细节与边界
+
+- 默认部署是 web、server、mysql、redis、agent、pg 六个服务。hybrid 配置另起 models，也可对接宿主机 BGE。业务网络不直接连 Agent，Java 作为两张网络的共同节点。Redis 为可丢弃加速层，MySQL 订单和 PG 检查点分别持久化。
+- AgentGateway 校验 JWT 主体和角色，按请求生成 90 秒授权并在流结束后收回。request_id 与 trace_id 使用同一次请求 UUID，多轮通过 session_id 关联。授权存在单个 Java 进程内。MCP 采用无状态 Streamable HTTP，Python 通过短时授权调用。草稿准备经内部 HTTP，确认写入经 MCP。取消只更新确认记录和会话状态，不写工单或设备。
+- Java 使用 Resilience4j 限流与熔断，连接和读超时分别由 HTTP 客户端设置为 2.5 和 65 秒。Python 默认单进程最多 8 个活跃请求，同一会话互斥，总超时 55 秒。Harness 默认最多 24 步、8 次工具、2 次模型、6000 个模型 Token、相同调用最多 2 次。确认和提问各自计量。
+- StateGraph 真实节点为 identify、observe、diagnose、draft、approve、commit、finish。规划和按观察调整在前两个节点中完成，有限改写在 retrieval.report 内完成。DeepSeek 只返回原文候选序号，不能构造工具参数。证据判断基于设备类别、信号词和候选资料，误匹配仍需人工复核。
+- 设备事实按调用重新读取，最近五张完成单作为可核查记录，最多向模型提供三条去重结果。窗口默认六轮，摘要只保留裁剪过的用户描述。旧会话恢复显示当时的快照。检查点以用户、设备、会话为键，不做租户隔离。没有独立的维修方案反馈表。
+- PG 的 maintenance_v2 保存文档元数据和 512 维向量。当前按向量顺序读出候选后在进程内筛选和计算 BM25，适合小型示例。文档版本可由 search 参数限制，交互入口使用现行索引。原 V1 knowledge_chunk 独立。模型异常可回退摘录，若检查点数据库不可用则网关提示手工报修。
+- 图中虚线表示评测能力。RAGAS 读取已归档的合成回答。LangSmith 目前只在 evaluation.compare 可选接入，未验证远端追踪。运行参数和证据见[运维](operations.md)及[实验](evaluation.md)。

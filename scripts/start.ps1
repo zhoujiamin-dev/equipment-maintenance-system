@@ -1,4 +1,4 @@
-param([string]$Maven = 'mvn')
+param([string]$Maven = 'mvn', [switch]$Offline)
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 if (!(Test-Path .env)) {
@@ -11,7 +11,9 @@ if (!(Test-Path .env)) {
 }
 docker compose config --quiet
 if ($LASTEXITCODE) { throw 'Invalid Compose settings' }
-& $Maven -f backend/equipment-server/pom.xml package
+$buildArgs = @('-f','backend/equipment-server/pom.xml','package')
+if ($Offline) { $buildArgs += '-o' }
+& $Maven @buildArgs
 if ($LASTEXITCODE) { throw 'Java build failed' }
 docker compose up -d --build --wait
 if ($LASTEXITCODE) { throw 'Check docker compose ps and logs' }
