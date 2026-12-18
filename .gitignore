@@ -65,3 +65,9 @@ desktop.ini
 
 # Local password helper test
 **/PasswordTest.java
+
+.venv/
+__pycache__/
+.pytest_cache/
+*.sqlite*
+!.env.example
