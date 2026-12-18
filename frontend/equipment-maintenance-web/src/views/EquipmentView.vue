@@ -141,7 +141,7 @@ onMounted(() => {
         </div>
 
         <div class="role-tip">
-          {{ role === 'ADMIN' ? '管理员权限' : '维修人员权限' }}
+          {{ role === 'ADMIN' ? '管理员权限' : role === 'VIEWER' ? '只读权限' : '维修人员权限' }}
         </div>
       </div>
 

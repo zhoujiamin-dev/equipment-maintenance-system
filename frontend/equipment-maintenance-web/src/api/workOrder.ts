@@ -12,25 +12,26 @@ export function getWorkOrderPage(params: {
   })
 }
 
-export function startWorkOrder(id: number) {
+export function startWorkOrder(id: number, version: number) {
   return request.put(
     `/work-order/${id}/status`,
     null,
     {
       params: {
+        version,
         status: '处理中',
       },
     },
   )
 }
 
-export function completeWorkOrder(id: number, result: string) {
+export function completeWorkOrder(id: number, result: string, version: number) {
   return request.put(
     `/work-order/${id}/complete`,
     null,
     {
       params: {
-        result: result,
+        result, version,
       },
     },
   )

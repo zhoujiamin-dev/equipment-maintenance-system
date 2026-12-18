@@ -11,6 +11,7 @@ import { useRoute } from 'vue-router'
 import api from '../utils/request'
 import { ElMessage, ElMessageBox } from 'element-plus'
 const route = useRoute()
+const canWrite = ['ADMIN','WORKER'].includes(localStorage.getItem('role') || '')
 let requestKey = crypto.randomUUID()
 async function reject(id:number, version:number){
   const res=await api.put('/work-order/'+id+'/status',null,{params:{status:'已驳回',version}})
@@ -51,18 +52,20 @@ function resetSearch() {
   loadWorkOrders()
 }
 
-async function handleStart(id: number) {
-  await startWorkOrder(id)
+async function handleStart(id: number, version: number) {
+  const res = await startWorkOrder(id, version)
+  if(res.data.code !== 200) ElMessage.error(res.data.message)
   loadWorkOrders()
 }
-async function handleComplete(id: number) {
+async function handleComplete(id: number, version: number) {
   const result = prompt('请输入处理结果')
 
   if (!result) {
     return
   }
 
-  await completeWorkOrder(id, result)
+  const res = await completeWorkOrder(id, result, version)
+  if(res.data.code !== 200) ElMessage.error(res.data.message)
   loadWorkOrders()
 }
 
@@ -111,7 +114,7 @@ onMounted(async () => {
         </div>
 
         <el-button
-          class="add-button"
+          v-if="canWrite" class="add-button"
           type="primary"
           @click="dialogVisible = true"
         >
@@ -247,21 +250,21 @@ onMounted(async () => {
           <template #default="scope">
 
             <el-button
-              v-if="scope.row.status === '待处理'"
+              v-if="canWrite && scope.row.status === '待处理'"
               link type="danger" @click="reject(scope.row.id,scope.row.version)">驳回</el-button>
-            <el-button v-if="scope.row.status === '待处理'"
+            <el-button v-if="canWrite && scope.row.status === '待处理'"
               class="start-action"
               link
-              @click="handleStart(scope.row.id)"
+              @click="handleStart(scope.row.id,scope.row.version)"
             >
               开始维修
             </el-button>
 
             <el-button
-              v-if="scope.row.status === '处理中'"
+              v-if="canWrite && scope.row.status === '处理中'"
               class="complete-action"
               link
-              @click="handleComplete(scope.row.id)"
+              @click="handleComplete(scope.row.id,scope.row.version)"
             >
               完成维修
             </el-button>

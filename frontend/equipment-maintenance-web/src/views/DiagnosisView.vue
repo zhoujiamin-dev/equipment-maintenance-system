@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { onMounted, ref, computed } from 'vue'
-import { ElMessage } from 'element-plus'
 import api from '../utils/request'
 
 type Device = {id:number;equipmentName:string;equipmentNo:string;status:string}
@@ -15,6 +14,8 @@ type Result = {
   errors?:string[];results?:Record<string,unknown> & {create_repair_order?:{orderId:number}}
 }
 const devices=ref<Device[]>([]), device=ref<number>(), message=ref(''), busy=ref(false)
+const canWrite=['ADMIN','WORKER'].includes(localStorage.getItem('role') || '')
+const problem=ref('')
 const current=computed(()=>devices.value.find(d=>d.id===device.value))
 const result=ref<Result>({}), phases=ref<string[]>([]), dialog=ref(false)
 const key='maintenance.sessions.'+localStorage.getItem('userId')
@@ -22,7 +23,7 @@ type Session={id:string;device:number;date:string}
 const sessions=ref<Session[]>(JSON.parse(localStorage.getItem(key)||'[]'))
 const session=ref(crypto.randomUUID() as string)
 const labels:Record<string,string>={connected:'已连接业务工具',identify:'识别故障信息',observe:'读取业务记录',
-diagnose:'核对维修资料',draft:'已生成草稿',approve:'已处理确认',commit:'工单已写入',finish:'本轮结束',
+diagnose:'核对维修资料',draft:'已生成草稿',approve:'已处理确认',commit:'已处理建单请求',finish:'本轮结束',
 get_device_info:'设备档案',query_spare_parts:'备件库存',search_maintenance_history:'维修历史',
 get_repair_order:'工单详情',create_repair_order:'建单结果'}
 let controller:AbortController|undefined
@@ -31,6 +32,7 @@ function reset(){
  result.value={}
  phases.value=[]
  message.value=''
+ problem.value=''
  dialog.value=false
 }
 async function open(s:Session){
@@ -40,7 +42,7 @@ async function open(s:Session){
  await send('restore')
 }
 function receive(data:Result & {stage:string;message?:string;tools?:string[]}){
- if(data.stage==='error'){ ElMessage.error(data.message || '任务失败');return }
+ if(data.stage==='error'){ problem.value=data.message || '任务失败';return }
  if(data.stage==='result'){
    result.value=data
    dialog.value=!!data.draft
@@ -55,6 +57,10 @@ async function send(action:string){
  controller=new AbortController()
  const id=session.value
  const draft=result.value.draft
+ problem.value=''
+ result.value={history:result.value.history}
+ sessions.value=[{id,device:device.value,date:new Date().toLocaleString()},...sessions.value.filter(s=>s.id!==id)].slice(0,30)
+ localStorage.setItem(key,JSON.stringify(sessions.value))
  dialog.value=false
  try{
   const response=await fetch(api.defaults.baseURL+'/agent/stream',{
@@ -75,10 +81,8 @@ async function send(action:string){
     buffer=lines.pop()||''
     for(const line of lines)if(line.startsWith('data: '))receive(JSON.parse(line.slice(6)))
   }
-  sessions.value=[{id,device:device.value,date:new Date().toLocaleString()},...sessions.value.filter(s=>s.id!==id)].slice(0,30)
-  localStorage.setItem(key,JSON.stringify(sessions.value))
-  message.value=''
- }catch{ElMessage.warning('连接中断，请恢复会话核对进度')}
+  if(!problem.value && action==='ask') message.value=''
+ }catch{problem.value='连接中断，请恢复会话核对进度'}
  finally{busy.value=false}
 }
 onMounted(async()=>{devices.value=(await api.get('/equipment/list')).data.data})
@@ -105,7 +109,8 @@ onMounted(async()=>{devices.value=(await api.get('/equipment/list')).data.data})
   <div v-for="(item,i) in result.history" :key="i"><p class="input">{{item.input}}</p><p>{{item.outcome}}</p></div>
   <p class="progress">{{phases.join('　/　')}}</p>
   <el-alert v-for="e in result.errors" :key="e" type="warning" :title="e"/>
-  <p v-if="result.answer">{{result.answer}}</p>
+  <el-alert v-if="problem" type="warning" :title="problem" :closable="false"/>
+  <p v-if="result.answer && result.answer !== result.history?.at(-1)?.outcome">{{result.answer}}</p>
   <details v-for="(v,k) in result.results" :key="k"><summary>{{labels[k]}}</summary><pre>{{JSON.stringify(v,null,2)}}</pre></details>
   <article v-if="result.report?.facts">
    <small>{{result.report.mode}}</small>
@@ -120,7 +125,7 @@ onMounted(async()=>{devices.value=(await api.get('/equipment/list')).data.data})
    <details v-for="s in result.report.sources" :key="s.source+s.chunk">
     <summary>{{s.source}} · {{s.version}} · 片段 {{s.chunk+1}}</summary><pre>{{s.text}}</pre>
    </details>
-   <el-button v-if="result.report.recommend_order && !result.draft" :disabled="busy" type="primary" @click="send('order')">生成工单草稿</el-button>
+   <el-button v-if="canWrite && result.report.recommend_order && !result.draft" :disabled="busy" type="primary" @click="send('order')">生成工单草稿</el-button>
   </article>
   <router-link v-if="result.results?.create_repair_order" :to="'/work-orders?id='+result.results.create_repair_order.orderId">查看工单 #{{result.results.create_repair_order.orderId}}</router-link>
   <el-button v-if="result.draft" @click="dialog=true">查看待确认草稿</el-button>

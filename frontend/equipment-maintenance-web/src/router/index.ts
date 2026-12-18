@@ -44,6 +44,7 @@ router.beforeEach((to) => {
     return '/login'
   }
 
+  if (to.path === '/ai-analysis' && localStorage.getItem('role') === 'VIEWER') return '/diagnosis'
   if (to.path === '/login' && token) {
     return '/equipment'
   }

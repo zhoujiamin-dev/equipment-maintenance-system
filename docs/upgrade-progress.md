@@ -99,3 +99,9 @@
 - [x] P6 scripts/fetch_models.py 校验两组模型文件，models/server.py 加载本地权重，独立 pgvector pg16 跑 python -m scripts.hybrid_regression，512 维、实际精排、重复跳过、增删改、型号与版本检查通过。Compose 用同一 BGE 服务，python -m agent.retrieval 已建 V2 索引。
 - [x] P10 空白隔离卷启动 MySQL、Redis、pg、server、agent、web。修复 demo.sql 中文编码。Docker Desktop 在暂停后失去响应，重启后 docker compose up -d --build --wait 成功，原测试数据和索引仍在，容器访问模型 /health 返回 up。未连接用户原业务库。
 - [!] 目前是本机模型服务接入，尚未验证 hybrid 配置内模型镜像全自动下载。接着核对 UI 权限及取消审计。
+
+## 2026-12-18 · dd835fc 后的 P5/P7/P8 联调
+
+- [x] 前端 AppLayout、router、DiagnosisView、WorkOrderView、EquipmentView、api/workOrder.ts。只读菜单、操作隐藏，工单状态写入携带版本，流断开可恢复，修正未确认成功提示。npm run build 含类型检查通过，仍有大包警告。重建 web 后 LAB_DISPOSABLE=yes，Chrome scripts/browser_test.py 登录 demo-worker，主轴电机 EM-V2-M 多轮诊断并确认工单 #5，详情待处理。SQL 核对 order_id=5、confirmed_at 非空、设备故障。
+- [x] scripts/approval_regression.py 连接 BGE 混检 + DeepSeek。跨用户、跨设备恢复无历史，篡改摘要、越权确认、重放被拒。取消后同设备总数仍为 2，SQL cancelled_at 非空且 order_id、confirmed_at 均空。scripts/role_browser_test.py 验证 demo-admin 库存写入、demo-viewer 可见且无写按钮、路由保护。
+- [x] 生成草稿后 docker compose stop agent，SSE 返回降级。scripts.order_regression.check 对设备 5 实跑 24 次同键请求，均为 200、工单 #6，独立故障 #7，流转与设备复位通过。docker compose up -d --wait agent，使用原主体与 session_id 恢复相同 PG 草稿并成功取消。

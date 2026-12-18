@@ -12,7 +12,7 @@ const role = computed(() => {
 })
 
 const roleText = computed(() => {
-  return role.value === 'ADMIN' ? '管理员' : '维修人员'
+  return role.value === 'ADMIN' ? '管理员' : role.value === 'VIEWER' ? '只读用户' : '维修人员'
 })
 
 const handleLogout = () => {
@@ -63,7 +63,7 @@ const handleLogout = () => {
 
         <el-menu-item index="/diagnosis"><span class="menu-dot"></span>智能诊断</el-menu-item>
         <el-menu-item index="/parts"><span class="menu-dot"></span>备件库存</el-menu-item>
-        <el-menu-item index="/ai-analysis">
+        <el-menu-item v-if="role !== 'VIEWER'" index="/ai-analysis">
           <span class="menu-dot"></span>
           <span>故障辅助分析</span>
         </el-menu-item>
@@ -97,7 +97,7 @@ const handleLogout = () => {
 
           <div class="user-info">
             <div class="user-avatar">
-              {{ role === 'ADMIN' ? 'A' : 'W' }}
+              {{ role.slice(0,1) }}
             </div>
 
             <div>
