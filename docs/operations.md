@@ -17,6 +17,10 @@ Maven 未加入 PATH 时用 `.\scripts\start.ps1 -Maven 'D:\tools\maven\bin\mvn.
 
 默认项目 maintenance-v2-demo，仅将 Java 和静态站点映射到回环地址。前端 API 默认 http://localhost:8080，CORS 允许 http://localhost:5173 。请用 localhost 访问页面。MySQL、Redis 仅业务网络可见。PG 与 Agent 位于 AI 网络，Java 同时加入两张网络。正常暂停用 `docker compose stop`，恢复用 `docker compose start`，保留 MySQL 和 PG 数据卷。勿删除数据卷。环境变量变更后需重建对应容器。不要在有数据后随意修改数据库密码。
 
+## V2 演示账号
+
+见 [README 登录表](../README.md)。三个账号只用于本地演示。V2 初始化时会在自己的空白库中停用快照带入的两个同名样例，保留原 ID。V1 的原始 SQL 和独立数据库不受影响。既有数据卷不会重放 demo.sql，禁止为修改账号重新导入整套初始化文件。账号改名后请退出旧会话再登录。
+
 ## 数据升级
 
 1. 区分空白演示和已有库。空白卷由 Compose 按 V1 快照、001、002、003、demo 顺序初始化。原始 equipment_db.sql 有 DROP TABLE，demo.sql 添加演示账号和数据。已有库均禁止运行这两个文件。
@@ -52,8 +56,8 @@ $env:LAB_DISPOSABLE='yes'
 .venv\Scripts\python scripts/role_browser_test.py
 .venv\Scripts\python -m scripts.memory_regression
 .venv\Scripts\python scripts/manual_browser_test.py
-$env:LAB_USERNAME='demo-worker'
-$env:LAB_PASSWORD='Lab-worker-V2!'
+$env:LAB_USERNAME='worker'
+$env:LAB_PASSWORD='worker123456'
 $env:LAB_EQUIPMENT='EM-V2-M'
 .venv\Scripts\python scripts/browser_test.py
 ```

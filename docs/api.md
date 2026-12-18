@@ -6,7 +6,7 @@
 
 ```powershell
 $base = 'http://localhost:8080'
-$body = @{username='demo-worker';password='Lab-worker-V2!'} | ConvertTo-Json
+$body = @{username='worker';password='worker123456'} | ConvertTo-Json
 $login = Invoke-RestMethod "$base/auth/login" -Method Post -ContentType application/json -Body $body
 $h = @{Authorization="Bearer $($login.data.token)"}
 $motor = (Invoke-RestMethod "$base/equipment/list" -Headers $h).data | Where-Object equipmentNo -eq 'EM-V2-M'

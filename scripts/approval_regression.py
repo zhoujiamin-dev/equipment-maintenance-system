@@ -9,8 +9,8 @@ import httpx
 def login(role):
     client = httpx.Client(base_url=os.getenv("LAB_URL","http://127.0.0.1:8080"),
                           trust_env=False, timeout=75)
-    result = client.post("/auth/login",json={"username":"demo-"+role,
-                                             "password":"Lab-"+role+"-V2!"}).raise_for_status().json()
+    result = client.post("/auth/login",json={"username":role,
+                                             "password":role+"123456"}).raise_for_status().json()
     assert result["data"]["role"] == role.upper()
     client.headers["Authorization"] = "Bearer "+result["data"]["token"]
     return client

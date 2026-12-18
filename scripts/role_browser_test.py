@@ -10,8 +10,8 @@ with sync_playwright() as p:
     for role in ["admin","viewer"]:
         page = browser.new_page(viewport={"width":1440,"height":960})
         page.goto(base+"/login")
-        page.get_by_placeholder("请输入用户名").fill("demo-"+role)
-        page.get_by_placeholder("请输入密码").fill("Lab-"+role+"-V2!")
+        page.get_by_placeholder("请输入用户名").fill(role)
+        page.get_by_placeholder("请输入密码").fill(role+"123456")
         page.get_by_placeholder("请输入密码").press("Enter")
         page.get_by_text("备件库存",exact=True).first.click()
         page.locator(".el-form .el-select").click()

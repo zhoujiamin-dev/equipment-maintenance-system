@@ -35,6 +35,13 @@ def verify():
         assert sql("SELECT COUNT(*) FROM work_order WHERE version<>0 OR request_key IS NOT NULL").strip()==b"0"
         assert sql("SELECT COUNT(*) FROM sys_role WHERE role_code='VIEWER'").strip()==b"1"
         print("All legacy row values retained", {t:len(v) for t,v in before.items()})
+        # This instance is disposable. Only seed demo users after testing the V1 migration.
+        sql((root/"sql"/"demo.sql").read_text(encoding="utf8"))
+        enabled = sql("""SELECT u.username,r.role_code FROM sys_user u
+            JOIN sys_user_role ur ON ur.user_id=u.id JOIN sys_role r ON r.id=ur.role_id
+            WHERE u.status='正常' ORDER BY u.username""").decode().splitlines()
+        assert enabled == [f"{role}\t{role.upper()}" for role in ("admin","viewer","worker")]
+        print("V2 demo usernames and roles OK")
     finally:
         subprocess.run(["docker","stop",cid],check=True,stdout=subprocess.DEVNULL)
 

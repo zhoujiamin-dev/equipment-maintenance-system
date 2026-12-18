@@ -1,6 +1,6 @@
 # V2 开发进度
 
-先读 [AGENTS.md](../AGENTS.md)，用 git status、git log、源码和复跑结果校正下表。日期 2026-12-18，分支 codex/agent-v2，基点 5a44c7e，开始时干净。原仓库无 AGENTS.md 和 docs。未推送。
+先读 [AGENTS.md](../AGENTS.md)，用 git status、git log、源码和复跑结果校正下表。日期 2026-12-18，分支 codex/agent-v2，基点 5a44c7e，开始时干净。原仓库无 AGENTS.md 和 docs。发布状态见文末，并以 GitHub 远程引用为准。
 
 - [x] P0 已审查、构建并实测维修历史基线，缓存和 AI 对照另列 P9。
 - [x] P1 工单与缓存
@@ -127,3 +127,10 @@
 - [x] 当前分支 codex/agent-v2，基点 5a44c7e，未推送。默认 maintenance-v2-demo 六服务均健康，http://localhost:5173 可直接演示，未配置付费模型。临时 BGE 进程已停止，未清理权重或数据库卷。脚本重新启动前留意系统环境中的 DEEPSEEK_API_KEY 会覆盖 .env。
 - [!] P9 真实独立样本、无依据率及更大规模对照仍不足，LangSmith 无密钥。P10 Docker 数据盘位于 C 盘，余量约 3.6 GB，未在此下载额外 Torch 镜像和第二份模型，不能把宿主机权重测试视为可选镜像冷启动验证。
 - [ ] 下次先按 AGENTS.md 读五份文档、核 Git 和源码，运行 docker compose ps、python -m pytest -q tests。优先在容量充足的隔离环境按 operations.md 验证 models，再用独立新样本核查拒答与工具标注冲突。原回归集和结果保留，禁止为提高分数改写样本。
+
+## 2026-12-18 · P10.3 演示账号与版本发布准备
+
+- [x] 分支 codex/agent-v2，基点 7817648。用户确认将 V2 作为 GitHub 默认版本，保留 V1 供查阅。已核对远端 main 的原始提交，并创建 v1.0.0 注释标签。git ls-remote origin 确认标签解引用为 5a44c7ea7be5190a5009bf3282e0116929f2b79d。原始 equipment_db.sql 未改动。
+- [x] backend/equipment-server/sql/demo.sql、AuthService.login、scripts 下的登录与迁移回归、README、API 和运维说明同步。早期记录中的带前缀名称仅是当时的测试信息，当前使用 README 中的 worker、admin、viewer。演示库原 ID 3、4、5 和角色保留，旧样例 1、2 仅在 V2 演示库改名停用。当前演示环境已轮换本地 JWT 签名密钥，旧会话须重新登录。
+- [x] Maven 离线 package 通过。scripts/migration_regression.py 验证六张旧表原值和新演示账号，approval_regression.py 与 role_browser_test.py 通过。逐个验证新账号登录、角色、原 ID 与设备查询，旧名和旧密码均被拒。发布前检查 Markdown 链接、历史差异和密钥，未发现本地密钥被提交。
+- [-] 已获本次发布授权，下一步以快进方式发布到 main，复核 GitHub 默认分支和 V1 标签。后续会话先检查远端状态再继续，未完成验收项仍见 P9 与 P10.2。

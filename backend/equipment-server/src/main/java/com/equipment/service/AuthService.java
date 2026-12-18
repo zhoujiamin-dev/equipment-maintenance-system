@@ -22,7 +22,7 @@ public class AuthService {
 
         SysUser user = sysUserMapper.selectOne(queryWrapper);
 
-        if (user == null) {
+        if (user == null || !"正常".equals(user.getStatus())) {
             return null;
         }
 

@@ -8,15 +8,18 @@ INSERT INTO spare_part(equipment_id,name,stock)
 SELECT id,'轴承',6 FROM equipment WHERE equipment_no IN ('EM-V2-M','EM-V2-P','EM-V2-B');
 INSERT INTO work_order(equipment_id,title,description,status,result)
 SELECT id,'定期保养','上次巡检','已完成','已核验润滑记录' FROM equipment WHERE equipment_no='EM-V2-M';
--- Passwords only work on isolated demo installations, change before any other use.
-INSERT INTO sys_user(username,password,nickname) VALUES
- ('demo-worker','$2a$12$.V63OQ0Le14B.2ao9ktTr..Mycfx98NYsJwHfWd8xBl3J5W8tml6S','演示维修员'),('demo-admin','$2a$12$SJKtsNOykfVnm1JmU0T1EOAcMZl6xh0tTAnUGTVeKa7yugzQlv1CC','演示管理员');
-INSERT INTO sys_user_role(user_id,role_id)
-SELECT u.id,r.id FROM sys_user u JOIN sys_role r ON
- (u.username='demo-worker' AND r.role_code='WORKER') OR (u.username='demo-admin' AND r.role_code='ADMIN');
+-- Only the fresh V2 demo imports these two V1 fixtures. Keep their IDs reserved.
+START TRANSACTION;
+UPDATE sys_user SET username=CONCAT('v1-',username), status='停用'
+WHERE (id=1 AND username='admin') OR (id=2 AND username='worker');
 
-INSERT INTO sys_user(username,password,nickname) VALUES ('demo-viewer','$2a$12$0muQVZwx./SjXN6iuu13BOHJpupdkbDOqSxBifcijlMizsvYXH3Ya','演示观察员');
+INSERT INTO sys_user(username,password,nickname) VALUES
+ ('worker','$2a$12$2Q48kHXli7GJFjo55YAh5./OTMB8n8v8TaBwqB3E8OOxaFbJuOWr.','演示维修员'),
+ ('admin','$2a$12$y9LFT861hvIbeDWz/yDLP.AOweTKrVwLk8bHPPAbhmlBlqCRUB3ja','演示管理员'),
+ ('viewer','$2a$12$/tJnwj7dLpnaDELmkSuan.XuHhoRoCQGdXtJGyIxFzh61rHBgz0/.','演示观察员');
 INSERT INTO sys_user_role(user_id,role_id)
-SELECT u.id,r.id FROM sys_user u JOIN sys_role r ON r.role_code='VIEWER'
-WHERE u.username='demo-viewer';
+SELECT u.id,r.id FROM sys_user u JOIN sys_role r ON r.role_code=UPPER(u.username)
+WHERE u.username IN ('worker','admin','viewer');
+COMMIT;
+
 UPDATE equipment SET model='M-100' WHERE equipment_no='EM-V2-M';
