@@ -1,0 +1,20 @@
+{
+  "mode": "synthetic tools / BM25 / no LLM",
+  "n": 300,
+  "retrieval_n": 225,
+  "answer_n": 227,
+  "recall_at_5": 1,
+  "mrr": 1.0,
+  "unquoted_cause_rate": 0,
+  "completed": 0.7366666666666667,
+  "selection": 0.9866666666666667,
+  "simulated_tool_success": 0.9514563106796117,
+  "latency_ms": {
+    "50": 16.641,
+    "95": 26.296,
+    "99": 29.199
+  },
+  "faithfulness": null,
+  "answer_relevancy": null,
+  "average_tokens": null
+}

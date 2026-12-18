@@ -147,6 +147,9 @@ async def report(s,guard):
         guard.step("rewrite")
         docs = await search(query.replace("温升","温度升高").replace("震动","振动").replace("发热","温度过高"),kind or "通用")
     causes = lines(docs,"可能原因")
+    # Rank extractive fallback by character bigram overlap rather than document order.
+    terms = set(tokens(fault))
+    causes.sort(key=lambda x:len(terms.intersection(tokens(x))),reverse=True)
     if not causes:
         return refusal
     mode = "BGE 混检" if os.getenv("KNOWLEDGE_URL") and os.getenv("BGE_URL") else "本地 BM25"

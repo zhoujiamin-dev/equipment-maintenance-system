@@ -71,3 +71,4 @@ __pycache__/
 .pytest_cache/
 *.sqlite*
 !.env.example
+evaluation/*.local.jsonl

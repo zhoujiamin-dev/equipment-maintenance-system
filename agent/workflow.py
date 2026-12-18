@@ -56,9 +56,9 @@ def build(client, call, guard, saver):
         target = intent(text)
         prev = s.get("fault","") if s.get("intent") == "clarify" else ""
         fault = (prev + " " + text).strip()[:480]
-        slots = {"followup":bool(prev),"condition": bool(re.search("运行|启动|负载|持续|分钟|小时|空载|停机", fault))}
+        slots = {"followup":bool(prev),"condition": bool(re.search("运行|启动|负载|空载|停机", fault)), "duration":bool(re.search("持续|分钟|小时|秒|半天|多日", fault))}
         plan = [target] if target != "diagnose" else [INFO]
-        if target == "diagnose" and (len(fault) < 4 or not slots["condition"]):
+        if target == "diagnose" and (len(fault) < 4 or not slots["condition"] or not slots["duration"]):
             target, plan = "clarify", []
         return dict(intent=target, fault=fault, slots=slots, plan=plan, results={}, errors=[],
                     report={}, draft={}, evidence=[], answer="请补充具体异常、发生工况和持续时间。" if not plan else "")
@@ -154,6 +154,9 @@ async def run(turn,key,client,call,saver):
             yield {"stage":"error","message":"确认无效、已处理或草稿已更改"}
             return
         data = Command(resume=turn.action)
+    elif turn.action=="order" and saved.values.get("results",{}).get(CREATE):
+        yield snapshot(saved.values,False)
+        return
     elif pending:
         yield snapshot(saved.values,True)
         return

@@ -11,8 +11,8 @@
 - [!] P6 混合检索
 - [!] P7 记忆
 - [!] P8 前端
-- [-] P9 评测
-- [ ] P10 部署回归
+- [!] P9 评测
+- [-] P10 部署回归
 
 ## 2026-12-18 · P0
 
@@ -72,3 +72,9 @@
 - [x] Vue DiagnosisView、PartsView、WorkOrderView、登录和路由接入，npm run build 通过（主包过大警告）。修复 Windows psycopg 事件循环和网关 SSE Content-Type，限制 MCP 仅查本设备工单，修正布隆哈希。mvn package 2 通过。
 - [x] scripts/browser_test.py 在 Chrome 无头模式通过，真实 WORKER 登录、选择 EQ001、振动温升、追问、运行 30 分钟、MCP、BM25 原文、草稿、确认、详情 #10009。使用真实 PostgreSQL 检查点、MySQL，关闭模型。重复确认由 P6 服务测试覆盖。
 - [!] 库存写入和跨账号页面仍待回归。Redis 启动瞬间有连接失败并回源。下一步执行离线评测。
+
+
+## 2026-12-18 · P9
+
+- [x] evaluation/generate.py、run.py、cases.jsonl、两轮原始与汇总和 [评测记录](evaluation.md)。python -m evaluation.run 两次，测试替身和 BM25 的 300 条组合回归从 221 到 270 通过。改动仅在候选排序、追问和重复申请防护。pytest 10 通过。
+- [!] 独立场景只有 15 种，30 条库外或不相关用例未通过，不能按 300 条独立真实业务评测验收。compare.py --help 通过，连接实验及 RAGAS、LangSmith 实测待补。
