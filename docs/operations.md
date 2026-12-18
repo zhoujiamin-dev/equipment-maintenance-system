@@ -50,13 +50,15 @@ docker compose up -d --wait agent
 $env:LAB_DISPOSABLE='yes'
 .venv\Scripts\python scripts/approval_regression.py
 .venv\Scripts\python scripts/role_browser_test.py
+.venv\Scripts\python -m scripts.memory_regression
+.venv\Scripts\python scripts/manual_browser_test.py
 $env:LAB_USERNAME='demo-worker'
 $env:LAB_PASSWORD='Lab-worker-V2!'
 $env:LAB_EQUIPMENT='EM-V2-M'
 .venv\Scripts\python scripts/browser_test.py
 ```
 
-test.ps1 运行 Maven 测试、安装 Python 依赖、跑 pytest、npm ci 和构建。evaluate.ps1 重新生成离线 raw.jsonl 和 summary.json，比较时保留旧数据。后三个集成脚本仅针对隔离演示库，分别写确认记录、库存、真实测试工单。真实模型评测还需 evaluation/requirements.txt，步骤见[评测报告](evaluation.md)。
+test.ps1 运行 Maven 测试、安装 Python 依赖、跑 pytest、npm ci 和构建。evaluate.ps1 重新生成离线 raw.jsonl 和 summary.json，比较时保留旧数据。集成脚本仅针对隔离演示库，会写确认记录、库存和真实测试工单。型号更新测试会新增、修改并移除一台带随机编号的临时设备。真实模型评测还需 evaluation/requirements.txt，步骤见[评测报告](evaluation.md)。
 
 ## 排错顺序
 

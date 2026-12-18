@@ -40,7 +40,7 @@ JSON 请求，返回 text/event-stream。示例中的设备 ID 仅适用于默�
 
 会话由服务端用户、设备和 session_id 共同定位。每次请求 message 必传，非提问动作可传空字符串。ask 最多 480 字，追问沿用原会话。order 请求草稿，restore 取检查点。confirm、cancel 必须附上最新 result.draft 中的 draft UUID 和 digest，禁止更改字段或自动确认。草稿十分钟内有效。仅修改草稿内容的需求应重新诊断、生成和确认。
 
-每个事件由 data 加英文冒号及空格、单行 JSON、两个换行符组成。connected 表示完成工具发现。identify、observe、diagnose、draft、approve、commit、finish 是阶段通知。以 result 中的 answer、history、errors、results、report、draft、budget 为准。仅 results.create_repair_order.orderId 能证明客户端收到建单成功回执。遇到 error、连接中断、过期或不确定结果，先 restore 并查询列表。HTTP 200 可能包含降级事件。
+每个事件由 data 加英文冒号及空格、单行 JSON、两个换行符组成。connected 表示完成工具发现。identify、observe、diagnose、draft、approve、commit、finish 是阶段通知。observe.tools 与 observe.ok 分别标明本次工具及调用结果。以 result 中的 answer、history、errors、results、report、draft、budget 为准。仅 results.create_repair_order.orderId 能证明客户端收到建单成功回执。遇到 error、连接中断、过期或不确定结果，先 restore 并查询列表。HTTP 200 可能包含降级事件。
 
 ## 服务内部
 

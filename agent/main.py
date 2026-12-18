@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 app = FastAPI(title="设备诊断 Agent")
 capacity = asyncio.Semaphore(int(os.getenv("MAX_ACTIVE", "8")))
 active = set()
+log = logging.getLogger("uvicorn.error")
 
 
 class Turn(BaseModel):
@@ -38,8 +39,13 @@ async def stream(turn: Turn, x_agent_secret: str = Header(), x_grant: str = Head
         raise HTTPException(403)
     key = f"{x_actor}:{turn.device}:{turn.session_id}"
 
+    def audit(stage, **fields):
+        log.info(json.dumps(dict(request_id=str(x_request_id),trace_id=str(x_request_id),
+                                 session_id=str(turn.session_id),stage=stage,**fields)))
+
     async def events():
         if key in active or capacity.locked():
+            audit("busy")
             yield frame({"stage": "error", "message": "任务繁忙，请稍后恢复"})
             return
         active.add(key)
@@ -47,10 +53,10 @@ async def stream(turn: Turn, x_agent_secret: str = Header(), x_grant: str = Head
             from agent.workflow import execute
             async with capacity, asyncio.timeout(float(os.getenv("TASK_SECONDS", "55"))):
                 async for event in execute(turn, key, x_grant):
+                    audit(event["stage"], tools=event.get("tools",[]), budget=event.get("budget",{}))
                     yield frame(event)
         except Exception as exc:
-            logging.warning("request_id=%s trace_id=%s session_id=%s failure=%s",
-                            x_request_id, x_request_id, turn.session_id, type(exc).__name__)
+            audit("error",failure=type(exc).__name__)
             yield frame({"stage": "error", "message": "任务中断，请恢复会话核对进度或手工报修"})
         finally:
             active.discard(key)

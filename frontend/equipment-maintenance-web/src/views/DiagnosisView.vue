@@ -41,14 +41,14 @@ async function open(s:Session){
  session.value=s.id
  await send('restore')
 }
-function receive(data:Result & {stage:string;message?:string;tools?:string[]}){
+function receive(data:Result & {stage:string;message?:string;tools?:string[];ok?:boolean}){
  if(data.stage==='error'){ problem.value=data.message || '任务失败';return }
  if(data.stage==='result'){
    result.value=data
    dialog.value=!!data.draft
    return
  }
- phases.value.push(data.stage==='observe'? (data.tools||[]).map(t=>labels[t]).join(' · ') : labels[data.stage]||data.stage)
+ phases.value.push(data.stage==='observe'? (data.tools||[]).map(t=>labels[t]+(data.ok===false?'失败':'')).join(' · ') : labels[data.stage]||data.stage)
 }
 async function send(action:string){
  if(!device.value || busy.value || (action==='ask'&&!message.value.trim()))return

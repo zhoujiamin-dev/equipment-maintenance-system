@@ -21,6 +21,8 @@ class AgentState(TypedDict, total=False):
     slots: dict
     plan: list[str]
     results: dict
+    last_tool: str
+    tool_ok: bool
     evidence: list
     report: dict
     draft: dict
@@ -86,7 +88,8 @@ def build(client, call, guard, saver):
             errors.append(name + " 调用失败，请核实权限、设备及参数")
             if name == HISTORY:
                 remaining = [PARTS]
-        return dict(results=results, plan=remaining, errors=errors, budget=dict(guard.used))
+        return dict(results=results, plan=remaining, errors=errors, budget=dict(guard.used),
+                    last_tool=name, tool_ok=name in results)
 
     async def diagnose(s):
         from agent.retrieval import report
@@ -118,7 +121,7 @@ def build(client, call, guard, saver):
         return dict(answer="已创建维修工单",report={**s["report"],"recommend_order":False},results={**s["results"],CREATE:result.model_dump()})
 
     def finish(s):
-        history,summary = compact(s.get("history",[]),s.get("summary",""),s["message"] or s["intent"],s.get("answer",""))
+        history,summary = compact(s.get("history",[]),s.get("summary",""),s["message"] or {"confirm":"确认报修","cancel":"取消报修"}.get(s["intent"],s["intent"]),s.get("answer",""))
         return dict(history=history,summary=summary,budget=dict(guard.used),draft={})
 
     graph = StateGraph(AgentState)
@@ -179,7 +182,8 @@ async def run(turn,key,client,call,saver):
                 if node != "__interrupt__":
                     event = {"stage":node}
                     if node=="observe":
-                        event["tools"] = list(delta["results"])[-1:]
+                        event["tools"] = [delta["last_tool"]]
+                        event["ok"] = delta["tool_ok"]
                     yield event
     except BudgetExceeded:
         yield {"stage":"error","message":"执行预算耗尽，已停止"}

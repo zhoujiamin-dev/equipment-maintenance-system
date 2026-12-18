@@ -88,7 +88,7 @@ erDiagram
 ## 落地细节与边界
 
 - 默认部署是 web、server、mysql、redis、agent、pg 六个服务。hybrid 配置另起 models，也可对接宿主机 BGE。业务网络不直接连 Agent，Java 作为两张网络的共同节点。Redis 为可丢弃加速层，MySQL 订单和 PG 检查点分别持久化。
-- AgentGateway 校验 JWT 主体和角色，按请求生成 90 秒授权并在流结束后收回。request_id 与 trace_id 使用同一次请求 UUID，多轮通过 session_id 关联。授权存在单个 Java 进程内。MCP 采用无状态 Streamable HTTP，Python 通过短时授权调用。草稿准备经内部 HTTP，确认写入经 MCP。取消只更新确认记录和会话状态，不写工单或设备。
+- AgentGateway 校验 JWT 主体和角色，按请求生成 90 秒授权并在流结束后收回。request_id 与 trace_id 使用同一次请求 UUID，多轮通过 session_id 关联。FastAPI 按阶段输出 JSON 日志，仅含关联 ID、阶段、工具名称、预算和异常类型。授权存在单个 Java 进程内。MCP 采用无状态 Streamable HTTP，Python 通过短时授权调用。草稿准备经内部 HTTP，确认写入经 MCP。取消只更新确认记录和会话状态，不写工单或设备。
 - Java 使用 Resilience4j 限流与熔断，连接和读超时分别由 HTTP 客户端设置为 2.5 和 65 秒。Python 默认单进程最多 8 个活跃请求，同一会话互斥，总超时 55 秒。Harness 默认最多 24 步、8 次工具、2 次模型、6000 个模型 Token、相同调用最多 2 次。确认和提问各自计量。
 - StateGraph 真实节点为 identify、observe、diagnose、draft、approve、commit、finish。规划和按观察调整在前两个节点中完成，有限改写在 retrieval.report 内完成。DeepSeek 只返回原文候选序号，不能构造工具参数。证据判断基于设备类别、信号词和候选资料，误匹配仍需人工复核。
 - 设备事实按调用重新读取，最近五张完成单作为可核查记录，最多向模型提供三条去重结果。窗口默认六轮，摘要只保留裁剪过的用户描述。旧会话恢复显示当时的快照。检查点以用户、设备、会话为键，不做租户隔离。没有独立的维修方案反馈表。

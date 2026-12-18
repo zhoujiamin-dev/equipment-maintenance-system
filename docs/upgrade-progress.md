@@ -4,12 +4,12 @@
 
 - [x] P0 已审查、构建并实测维修历史基线，缓存和 AI 对照另列 P9。
 - [x] P1 工单与缓存
-- [!] P2 服务边界
+- [x] P2 服务边界
 - [x] P3 MCP 与备件
 - [x] P4 诊断图
-- [!] P5 预算和确认
+- [x] P5 预算和确认
 - [x] P6 混合检索
-- [!] P7 记忆
+- [x] P7 记忆
 - [x] P8 前端
 - [!] P9 评测
 - [!] P10 默认部署已通过，可选模型镜像待复验
@@ -118,3 +118,12 @@
 - [x] 新增 HealthController、Compose 健康检查和 start.ps1 -Offline。独立项目 maintenance-v2-demo 空白卷启动，脚本生成本地 .env。首次 Java 探针误连 PG 返回 503，修正为业务 DataSource 后再次运行 scripts/start.ps1 -Maven 本机Maven路径 -Offline，Maven 2/2，六个服务均 healthy，GET /health 为 up。未注入模型密钥，scripts/approval_regression.py 报本地 BM25，订单数 1→1。scripts/browser_test.py 再次通过，演示工单 #5。
 - [x] README、api、operations、interview-guide、resume-verification 已写，架构、计划和验收清单同步。两个测试项目的 ID 相互独立，旧项目 emv2-r2 已停止并保留卷。默认演示从 http://localhost:5173 登录。
 - [!] 可选模型镜像、LangSmith 云端、规模评测仍需独立验收。下一步先补服务并发、预算截断和资料变更反例。
+
+## 2026-12-18 · ae2ca93 后的交接
+
+- [x] P2、P5、P7。agent/main.py 以 JSON 记录请求、会话、阶段、工具及预算。workflow.py 区分工具失败与上一次成功结果，DiagnosisView 同步显示。tests/test_service.py 覆盖身份、伪造字段、同会话互斥、并发容量、超时释放、预算耗尽保留已查档案、失败工具名称与后续库存降级。Python 3.12 下 python -m pytest -q tests 为 15 通过，pip check 通过。docker compose logs 中已核对真实确认请求的 Java 网关、MCP 与 Python 三方 ID 一致。
+- [x] P7、P8。npm run build 通过，主包仍有体积警告。docker compose up -d --build --wait agent web 后，用 LAB_DISPOSABLE=yes 执行 python -m scripts.memory_regression，同主体同会话由 QA1 读到 QA2，测试临时设备已移除。approval_regression.py、browser_test.py 通过，第二次演示工单 #6。WorkOrderView 使用设备选择器和提交中保护，manual_browser_test.py 真实新增、开始、完成水泵维修通过。默认库中本次两张合成诊断单 #5、#6 已按状态机驳回，记录保留，电机恢复正常。
+- [x] P6、P9 复验。最终 Agent 镜像使用临时 schema 再跑 scripts.hybrid_regression 通过，模型仍为 D 盘本机服务。重新执行 300 行离线回归并逐行比较，除计时外完全一致。13 个 Markdown 文件 67 个本地链接有效，四个 Mermaid 代码块齐全，四组连接汇总从原始结果重算一致。git diff --check 和 docker compose --profile hybrid config --quiet 通过。
+- [x] 当前分支 codex/agent-v2，基点 5a44c7e，未推送。默认 maintenance-v2-demo 六服务均健康，http://localhost:5173 可直接演示，未配置付费模型。临时 BGE 进程已停止，未清理权重或数据库卷。脚本重新启动前留意系统环境中的 DEEPSEEK_API_KEY 会覆盖 .env。
+- [!] P9 真实独立样本、无依据率及更大规模对照仍不足，LangSmith 无密钥。P10 Docker 数据盘位于 C 盘，余量约 3.6 GB，未在此下载额外 Torch 镜像和第二份模型，不能把宿主机权重测试视为可选镜像冷启动验证。
+- [ ] 下次先按 AGENTS.md 读五份文档、核 Git 和源码，运行 docker compose ps、python -m pytest -q tests。优先在容量充足的隔离环境按 operations.md 验证 models，再用独立新样本核查拒答与工具标注冲突。原回归集和结果保留，禁止为提高分数改写样本。

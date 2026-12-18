@@ -12,6 +12,8 @@ import api from '../utils/request'
 import { ElMessage, ElMessageBox } from 'element-plus'
 const route = useRoute()
 const canWrite = ['ADMIN','WORKER'].includes(localStorage.getItem('role') || '')
+const equipment = ref<{id:number;equipmentNo:string;equipmentName:string}[]>([])
+const submitting = ref(false)
 let requestKey = crypto.randomUUID()
 async function reject(id:number, version:number){
   const res=await api.put('/work-order/'+id+'/status',null,{params:{status:'已驳回',version}})
@@ -27,7 +29,7 @@ const status = ref('')
 const dialogVisible = ref(false)
 
 const newWorkOrder = ref({
-  equipmentId: 1,
+  equipmentId: undefined as number | undefined,
   title: '',
   description: '',
   assignee: '',
@@ -70,7 +72,19 @@ async function handleComplete(id: number, version: number) {
 }
 
 async function handleAdd() {
-  const response = await addWorkOrder(requestKey, newWorkOrder.value)
+  if(submitting.value || !newWorkOrder.value.equipmentId) return
+  submitting.value=true
+  try {
+    await submit({ ...newWorkOrder.value, equipmentId:newWorkOrder.value.equipmentId })
+  } catch {
+    ElMessage.warning('提交结果未知，请先核对工单列表')
+  } finally {
+    submitting.value=false
+  }
+}
+
+async function submit(data: Parameters<typeof addWorkOrder>[1]) {
+  const response = await addWorkOrder(requestKey, data)
   if(response.data.code !== 200) {
     if(response.data.code===409) requestKey=crypto.randomUUID()
     return ElMessage.error(response.data.message)
@@ -80,7 +94,7 @@ async function handleAdd() {
   dialogVisible.value = false
 
   newWorkOrder.value = {
-    equipmentId: 1,
+    equipmentId: undefined as number | undefined,
     title: '',
     description: '',
     assignee: '',
@@ -90,6 +104,9 @@ async function handleAdd() {
 }
 
 onMounted(async () => {
+  if (canWrite) {
+    equipment.value = (await api.get('/equipment/list')).data.data
+  }
   await loadWorkOrders()
   if (/^\d+$/.test(String(route.query.id))) {
     const order=(await api.get('/work-order/'+route.query.id)).data.data
@@ -313,13 +330,11 @@ onMounted(async () => {
         label-position="top"
         class="work-order-form"
       >
-        <el-form-item label="设备 ID">
-          <el-input-number
-            v-model="newWorkOrder.equipmentId"
-            :min="1"
-            controls-position="right"
-            style="width: 100%"
-          />
+        <el-form-item label="设备">
+          <el-select v-model="newWorkOrder.equipmentId" filterable placeholder="请选择设备">
+            <el-option v-for="item in equipment" :key="item.id" :value="item.id"
+              :label="item.equipmentName+' · '+item.equipmentNo" />
+          </el-select>
         </el-form-item>
 
         <el-form-item label="工单标题">
@@ -358,6 +373,8 @@ onMounted(async () => {
           <el-button
             class="confirm-button"
             type="primary"
+            :loading="submitting"
+            :disabled="!newWorkOrder.equipmentId || !newWorkOrder.title.trim()"
             @click="handleAdd"
           >
             确认新增
