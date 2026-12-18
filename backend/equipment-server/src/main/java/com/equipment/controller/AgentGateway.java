@@ -45,7 +45,7 @@ public class AgentGateway {
 
         return out -> {
             UUID request = UUID.randomUUID();
-            String grant = security.issue(actor,turn.session_id,confirm ? turn.draft : null,role);
+            String grant = security.issue(actor,turn.session_id,confirm ? turn.draft : null,turn.digest,turn.device,role);
             var log = LoggerFactory.getLogger(AgentGateway.class);
             log.info("request_id={} trace_id={} session_id={} action={}",request,request,turn.session_id,turn.action);
             try {

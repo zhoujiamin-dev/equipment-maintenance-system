@@ -18,13 +18,13 @@ import java.util.concurrent.ConcurrentHashMap;
 
 @Configuration
 public class AgentSecurity {
-    public record Delegation(long actor, UUID session, UUID approved, String role, long expires) {}
+    public record Delegation(long actor, UUID session, UUID approved, String digest, long device, String role, long expires) {}
     private final Map<String,Delegation> grants = new ConcurrentHashMap<>();
 
-    public String issue(long actor, UUID session, UUID approved, String role) {
+    public String issue(long actor, UUID session, UUID approved, String digest, long device, String role) {
         grants.values().removeIf(g -> g.expires() <= System.currentTimeMillis());
         String token = UUID.randomUUID().toString();
-        grants.put(token, new Delegation(actor, session, approved, role, System.currentTimeMillis()+90000));
+        grants.put(token, new Delegation(actor, session, approved, digest, device, role, System.currentTimeMillis()+90000));
         return token;
     }
 

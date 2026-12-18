@@ -5,8 +5,8 @@
 - [x] P0 已审查、构建并实测维修历史基线，缓存和 AI 对照另列 P9。
 - [!] P1 工单与缓存
 - [!] P2 服务边界
-- [-] P3 MCP 与备件
-- [ ] P4 诊断图
+- [!] P3 MCP 与备件
+- [-] P4 诊断图
 - [ ] P5 预算和确认
 - [ ] P6 混合检索
 - [ ] P7 记忆
@@ -35,3 +35,8 @@
 ## 2026-12-18 · P2
 
 - [!] AgentSecurity、AgentGateway、application.yml、agent/main.py。Java 17 + Boot 3.5.5 + Spring AI 1.1.8 WebMVC STATELESS（MCP Java 0.18.3）编译，mvn -o test 2/2。Python 3.12 虚拟环境 pip check 通过，FastAPI TestClient /health 返回 up，错误服务密钥返回 403。LangGraph 1.3.4、LangChain 1.7.0、mcp 1.30.0。后续 P3–5 接通工具与 execute 后再验证全流。
+
+
+## 2026-12-18 · P3
+
+- [!] sql/002_tools.sql 已在测试库执行。BusinessTools、McpTools、ToolController、agent/tools.py。mvn package 通过，运行日志 Registered tools: 5。WORKER 请求 /parts/3 得实库库存，普通 JWT 直接访问 /mcp 返回 403。关闭 Agent 后 /agent/stream 返回降级事件。待接入 P4 条件图复测全部工具。
