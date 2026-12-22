@@ -1,6 +1,6 @@
 # 设备运维与智能故障诊断 Agent 系统
 
-**V2.5 开发版** · Spring Boot 业务服务 · FastAPI / LangGraph 诊断服务 · Vue 3 运维工作台
+**V2.5.0 当前版本** · Spring Boot 业务服务 · FastAPI / LangGraph 诊断服务 · Vue 3 运维工作台
 
 从一次“设备异常振动、温度升高”的报修开始。维修员选择设备，补充工况与持续时间，查看维修历史、资料原文和备件库存。系统列出待核实的原因与排查步骤，维修员确认草稿后才创建工单。即使诊断服务离线，仍可手工报修、开始维修和填写处理结果。
 
@@ -10,37 +10,46 @@
 
 |版本|适用场景|源码与说明|
 |---|---|---|
-|V2.5 开发版|组合查询、跨实例恢复、反馈核验和监控|当前分支 `codex/agent-v2.5` · [开发进度](docs/upgrade-progress.md)|
-|V2.0 已发布|多轮诊断、MCP 工具、可追溯检索、人工确认与工单流转|[发布标签](https://github.com/zhoujiamin-dev/equipment-maintenance-system/tree/v2.0.0)|
+|V2.5.0 当前版|组合查询、跨实例恢复、反馈核验和监控|[版本源码](https://github.com/zhoujiamin-dev/equipment-maintenance-system/tree/v2.5.0) · [下载 ZIP](https://github.com/zhoujiamin-dev/equipment-maintenance-system/archive/refs/tags/v2.5.0.zip) · [部署手册](docs/operations.md)|
+|V2.0 历史版|多轮诊断、MCP 工具、可追溯检索、人工确认与工单流转|[版本源码](https://github.com/zhoujiamin-dev/equipment-maintenance-system/tree/v2.0.0) · [原版 README](https://github.com/zhoujiamin-dev/equipment-maintenance-system/blob/v2.0.0/README.md)|
 |V1.0 原版|企业设备运维与故障辅助分析系统，包含设备管理、维修工单、维修历史和 RAG 故障辅助分析|[原版源码](https://github.com/zhoujiamin-dev/equipment-maintenance-system/tree/v1.0.0) · [原版 README](https://github.com/zhoujiamin-dev/equipment-maintenance-system/blob/v1.0.0/README.md) · [下载 ZIP](https://github.com/zhoujiamin-dev/equipment-maintenance-system/archive/refs/tags/v1.0.0.zip)|
 
-V1 固定在标签 `v1.0.0`，对应提交 `5a44c7e`。如需复现原版，可将它检出到独立目录，按原版 README 配置独立数据库。两个版本不要共用初始化数据卷。
+V1 固定在标签 `v1.0.0`，对应提交 `5a44c7e`。如需复现原版，可将它检出到独立目录，按原版 README 配置独立数据库。V1 和 V2 请使用独立的数据卷。
 
 ```bash
 git clone --branch v1.0.0 --single-branch https://github.com/zhoujiamin-dev/equipment-maintenance-system.git equipment-v1
 ```
+
+## V2.5 更新
+
+- **组合查询**可以同时查设备档案、维修历史和库存。系统先列出计划，再根据前一步的结果决定是否继续查询。
+- **跨实例恢复**通过共享授权、会话锁和审批回执核对建单结果。连接中断后可恢复会话查看原工单号。
+- **维修反馈**由另一位管理员核验。后续诊断仅引用同设备且型号和类型仍匹配的经验，支持撤销。
+- **检索与监控**支持持久化 BM25、HNSW 向量索引、并行检索和可选的 Prometheus 指标与 OpenTelemetry 追踪。
+
+从 V2.0 升级前请备份数据库。已有演示库仅需增量建表，启用混合检索的环境还要补建词项索引。详见[升级步骤](docs/operations.md)。
 
 ## 快速启动
 
 在 Windows 准备 Docker Desktop（Linux 容器）、JDK 17、Maven 3.9 和 PowerShell。首次构建需要网络。
 
 ```powershell
-# 在当前开发分支仓库根目录执行
-git status --short --branch
+git clone https://github.com/zhoujiamin-dev/equipment-maintenance-system.git
+Set-Location equipment-maintenance-system
 .\scripts\start.ps1
 docker compose ps
 Invoke-RestMethod http://localhost:8080/health
 ```
 
-V2.5 的启动脚本会为既有 V2 演示库补建两张表，升级前先备份。混检需再执行一次索引命令，见[部署手册](docs/operations.md)。等待六个服务健康后打开 [本机工作台](http://localhost:5173)。
+已有 V2.5 源码时，从仓库根目录执行 `.\scripts\start.ps1`。等待六个服务健康后打开 [本机工作台](http://localhost:5173)。
 
 |角色|账号|密码|可演示内容|
 |---|---|---|---|
 |维修员|`worker`|`worker123456`|诊断、确认、报修和维修流转|
-|管理员|`admin`|`admin123456`|库存维护和管理员操作|
+|管理员|`admin`|`admin123456`|库存维护、维修反馈核验与撤销|
 |只读用户|`viewer`|`viewer123456`|设备、历史与库存查询，验证写入限制|
 
-以上是公开的本地演示凭据，只适用于隔离演示环境。初始化脚本只在空白卷执行。已有数据请先看[数据库升级与故障排查](docs/operations.md)，不要重放原始 SQL。
+以上是公开的本地演示凭据，只适用于隔离演示环境。完整初始化只在空白卷执行，启动脚本会为已有 V2 演示库补建两张表。已有数据请先看[数据库升级与故障排查](docs/operations.md)，不要重放原始 SQL。
 
 脚本在缺少 `.env` 时生成独立随机的服务凭据。默认无模型配置时，诊断使用本地 BM25 与原文摘录。设置 BGE 服务并建立索引后可启用混合检索。配置 `DEEPSEEK_API_KEY` 会将诊断所需的部分文本发送给外部模型并可能产生费用。当前终端环境变量优先于 `.env`，请只使用演示数据。
 

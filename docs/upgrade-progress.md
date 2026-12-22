@@ -1,6 +1,6 @@
 # V2 开发进度
 
-先读 [AGENTS.md](../AGENTS.md)，用 git status、git log、源码和复跑结果校正下表。当前为 2026-12-22 的 codex/agent-v2.5，基点 v2.0.0（c924afe），接续入口见文末。以下为 2026-12-18 的 codex/agent-v2 记录，基点 5a44c7e，开始时干净。原仓库无 AGENTS.md 和 docs。发布状态见文末，并以 GitHub 远程引用为准。
+先读 [AGENTS.md](../AGENTS.md)，用 git status、git log、源码和复跑结果校正下表。V2.5 从 v2.0.0（c924afe）开发，发布基线和接续入口见文末。以下为 2026-12-18 的 codex/agent-v2 记录，基点 5a44c7e，开始时干净。原仓库无 AGENTS.md 和 docs。发布状态见文末，并以 GitHub 远程引用为准。
 
 - [x] P0 已审查、构建并实测维修历史基线，缓存和 AI 对照另列 P9。
 - [x] P1 工单与缓存
@@ -165,7 +165,11 @@
 - [x] A3–A5。Chrome 管理员核验并撤销 #5，反馈联调 #11 通过。浏览器留下 #9 和 #10 待处理，#12 完成后设备仍故障，发现 cluster_regression 误假设无其他工单。按原未结单数修正并增加独立新设备。复跑 #13 仍故障，#14 全结恢复正常，跨实例回执和重放通过。
 - [!] A8.1 样本 S247 未命中预期候选，需更多独立标注判断支座振动与固定件关联，保留失败。V2.5 未重新构建完整 Compose 镜像、未接外部 OTLP 或 LangSmith，P9 与 P10.2 的历史限制仍在。D 盘仓库及 .git 已核实，C 盘约 2.44 GB 可用，未迁移 Docker 数据。
 
-#### 下次接续
+#### 发布前的隔离测试环境
 
-- [x] 本地分支 codex/agent-v2.5，核对 git log -5 和 git status -sb。git ls-remote 对照本地附注标签，GitHub main 和 v2.0.0 对应 c924afe，v1.0.0 对应 5a44c7e。V2.5 没有推送。演示 http://localhost:45173 仅在临时进程运行时可用，em25lab 为独立临时数据库，停止或重启可能丢失数据，勿把它当作常用演示库。
+- [x] 本地分支 codex/agent-v2.5，核对 git log -5 和 git status -sb。git ls-remote 对照本地附注标签，GitHub main 和 v2.0.0 对应 c924afe，v1.0.0 对应 5a44c7e。当时 V2.5 尚未推送。演示 http://localhost:45173 仅在临时进程运行时可用，em25lab 为独立临时数据库，停止或重启可能丢失数据，勿把它当作常用演示库。
+### 2026-12-22 · V2.5.0 发布基线与接续
+
+- [x] 用户授权将 V2.5 设为 GitHub 主版本并保留两个历史标签。发布前从 origin 获取 main，确认 c924afe 到 codex/agent-v2.5 的 1530d51 可快进。复跑 pytest -q tests，24 项通过。更新 README、版本导航、升级说明及会话恢复入口。
+- [x] 发布采用 main 与附注标签 v2.5.0 指向同一提交的方式，保留 v1.0.0（5a44c7e）和 v2.0.0（c924afe）。接续先用 git ls-remote --symref origin HEAD refs/heads/main 'refs/tags/v*' 对照 git show-ref --tags -d 和 git status -sb。历史基线以标签解引用后的提交为准。
 - [ ] 先运行 .venv/Scripts/python -m pytest -q tests 和 .\scripts\evaluate.ps1 核对结果。优先复核 S247 与新标注，避免按单例硬编码。若继续做全容器验收，先核实 Docker 数据盘空间并使用隔离项目和卷。不要重放 V1 快照或删除原有卷。
