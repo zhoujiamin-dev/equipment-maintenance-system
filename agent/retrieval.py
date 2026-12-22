@@ -132,7 +132,24 @@ def lines(docs,section):
     for d in docs:
         part = d["text"].partition(section+"：")[2].strip().split("\n\n")[0]
         out += [re.sub(r"^\d+\.\s*","",x.strip())[:150] for x in part.splitlines() if x.strip()]
-    return list(dict.fromkeys(out))[:6]
+    return list(dict.fromkeys(out))
+
+
+def rank_causes(fault, causes, kind):
+    # Match diagnostic signals before boilerplate such as type and operating state.
+    normalized = normalize_signals(fault)
+    terms = set(tokens(normalized))
+    terms.difference_update(tokens(kind) + ["运行","启动","负载","停机","空载","持续","出现","异常","设备","分钟","小时"])
+    signals = {s for s in SIGNS if s in normalized}
+
+    def score(cause):
+        return (sum(s in cause for s in signals), len(terms.intersection(tokens(cause))))
+
+    return sorted(causes,key=score,reverse=True)[:6]
+
+
+def normalize_signals(text):
+    return text.replace("温升","温度升高").replace("震动","振动").replace("发热","温度过高")
 
 
 async def select_causes(fault,choices,history,guard):
@@ -189,14 +206,11 @@ async def report(s,guard):
 
     docs = await retrieve(query)
     if not docs:
-        rewritten = query.replace("温升","温度升高").replace("震动","振动").replace("发热","温度过高")
+        rewritten = normalize_signals(query)
         if rewritten != query:
             guard.step("rewrite")
             docs = await retrieve(rewritten)
-    causes = lines(docs,"可能原因")
-    # Rank extractive fallback by character bigram overlap rather than document order.
-    terms = set(tokens(fault))
-    causes.sort(key=lambda x:len(terms.intersection(tokens(x))),reverse=True)
+    causes = rank_causes(fault, lines(docs,"可能原因"), kind)
     if not causes:
         return refusal
     if os.getenv("DEEPSEEK_API_KEY"):

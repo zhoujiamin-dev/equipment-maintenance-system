@@ -1,6 +1,6 @@
 # V2 开发进度
 
-先读 [AGENTS.md](../AGENTS.md)，用 git status、git log、源码和复跑结果校正下表。日期 2026-12-18，分支 codex/agent-v2，基点 5a44c7e，开始时干净。原仓库无 AGENTS.md 和 docs。发布状态见文末，并以 GitHub 远程引用为准。
+先读 [AGENTS.md](../AGENTS.md)，用 git status、git log、源码和复跑结果校正下表。当前为 2026-12-22 的 codex/agent-v2.5，基点 v2.0.0（c924afe），接续入口见文末。以下为 2026-12-18 的 codex/agent-v2 记录，基点 5a44c7e，开始时干净。原仓库无 AGENTS.md 和 docs。发布状态见文末，并以 GitHub 远程引用为准。
 
 - [x] P0 已审查、构建并实测维修历史基线，缓存和 AI 对照另列 P9。
 - [x] P1 工单与缓存
@@ -157,3 +157,15 @@
 - [x] modules/feedback、context.py、WorkOrderView。首次联调发现新旧表排序规则不同，改用二进制精确比较。Maven 离线 package 2/2，python -m scripts.feedback_regression 验证 #7 提交、越权拒绝、审核、型号变化、撤回、不可删除。scripts.cluster_regression 恢复 #8、重放和跨主体回执均通过。隔离库重复执行 004 成功，未动既有演示卷。
 - [x] Java Actuator、Python Prometheus 和 OpenTelemetry。两台 Java 匿名 401，Agent 匿名 403，监控凭据访问均 200 并观察到网关、MCP 和 Agent 耗时。pytest -q tests 22 项通过，含内存导出器父子链路、预算中断后返回部分快照仍标错。未连接外部采集器，也未重建整套镜像。
 - [-] A8 旧集 python -m evaluation.run 改写入 evaluation/v25/regression，行为 300/300，严格 255/300，45 例为注入、库外或无关追问提前停止读取。下一步冻结独立样本，分别核对证据、工具、副作用和拒答。
+
+### 2026-12-22 · V2.5 · 3620a11 / 413616d 后续
+
+- [x] A8。413616d 冻结 300 个合成对话与预期。scripts/evaluate.ps1 分开跑旧集和新集。旧集逐行与原版比较，除耗时外一致，严格 255/300。新集首轮 289/300。agent/retrieval.py 先按故障信号和词对排序再截断，同义词归一化后复测 299/300。拒答 40/40、工具序列 300/300、引用 170/170、候选 169/170。检查原始结果、失败条目、样本摘要及 82 个本地文档链接通过。详见 docs/evaluation.md。均为本地 BM25 和模拟工具，真实维修专家独立复核 0 条。
+- [x] A2 追加隔离 schema 的 1000 份同文档副本，scripts.hybrid_regression 验证两路各 50 个候选且型号不匹配时两路为空。仅检查候选边界。pytest -q tests 24 通过。前端 npm.cmd run build 含 vue-tsc 通过，仍有单包超过 500 kB 警告。docker compose --profile hybrid config --quiet 通过。
+- [x] A3–A5。Chrome 管理员核验并撤销 #5，反馈联调 #11 通过。浏览器留下 #9 和 #10 待处理，#12 完成后设备仍故障，发现 cluster_regression 误假设无其他工单。按原未结单数修正并增加独立新设备。复跑 #13 仍故障，#14 全结恢复正常，跨实例回执和重放通过。
+- [!] A8.1 样本 S247 未命中预期候选，需更多独立标注判断支座振动与固定件关联，保留失败。V2.5 未重新构建完整 Compose 镜像、未接外部 OTLP 或 LangSmith，P9 与 P10.2 的历史限制仍在。D 盘仓库及 .git 已核实，C 盘约 2.44 GB 可用，未迁移 Docker 数据。
+
+#### 下次接续
+
+- [x] 本地分支 codex/agent-v2.5，核对 git log -5 和 git status -sb。git ls-remote 对照本地附注标签，GitHub main 和 v2.0.0 对应 c924afe，v1.0.0 对应 5a44c7e。V2.5 没有推送。演示 http://localhost:45173 仅在临时进程运行时可用，em25lab 为独立临时数据库，停止或重启可能丢失数据，勿把它当作常用演示库。
+- [ ] 先运行 .venv/Scripts/python -m pytest -q tests 和 .\scripts\evaluate.ps1 核对结果。优先复核 S247 与新标注，避免按单例硬编码。若继续做全容器验收，先核实 Docker 数据盘空间并使用隔离项目和卷。不要重放 V1 快照或删除原有卷。

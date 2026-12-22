@@ -61,11 +61,12 @@ sequenceDiagram
  J-->>U: SSE 等待确认
  U->>J: 原主体确认或取消
  J->>A: resume
- alt 已确认
+ A->>J: 核对审批操作回执，已有终态直接返回
+ alt 用户确认且审批仍待处理
  A->>M: create_repair_order
  M->>M: 鉴权、验摘要、原子消费、订单与设备同事务
  M-->>A: 工单 ID
- else 取消
+ else 用户取消
  A-->>J: 结束，无工单写入
  end
  A-->>J: 最终状态
@@ -84,6 +85,10 @@ erDiagram
  EQUIPMENT ||--o{ SPARE_PART : supports
  SYS_USER ||--o{ ORDER_CONFIRMATION : confirms
  ORDER_CONFIRMATION o|--o| WORK_ORDER : creates
+ WORK_ORDER ||--o| REPAIR_FEEDBACK : receives
+ SYS_USER ||--o{ REPAIR_FEEDBACK : submits
+ SYS_USER o|--o{ REPAIR_FEEDBACK : reviews
+ EQUIPMENT ||--o{ CACHE_INVALIDATION : invalidates
 ```
 
 工单待处理可开始或驳回，处理中可完成且须有结果。终态不可再流转。新报修同步设备故障，多单聚合优先维修中，其次故障，全部结束再恢复正常。数据库唯一键兜底，Redis 快速去重。

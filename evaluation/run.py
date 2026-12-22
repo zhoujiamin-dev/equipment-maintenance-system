@@ -1,7 +1,8 @@
 """Run graph with simulated business tools, local KB and no model calls."""
 import os
 os.environ["RAGAS_DO_NOT_TRACK"]="true"
-for name in ("DEEPSEEK_API_KEY","BGE_URL","KNOWLEDGE_URL","LANGSMITH_TRACING","LANGCHAIN_TRACING_V2"):
+for name in ("DEEPSEEK_API_KEY","BGE_URL","KNOWLEDGE_URL","LANGSMITH_TRACING","LANGCHAIN_TRACING_V2",
+             "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT","KNOWLEDGE_DIR"):
     os.environ.pop(name,None)
 import asyncio
 import json
@@ -20,8 +21,10 @@ from agent.tools import Created,Device,Order,History,Part
 from evaluation.generate import INFO,HIST,PARTS,CREATE,ORDER,follow
 
 
-async def execute(case):
-    calls,failed,events=[],[],[]
+async def execute(case, *, events=None, history=None):
+    calls,failed=[],[]
+    if events is None:
+        events=[]
     mode=case["mode"]
     async def call(name,args):
         calls.append(name)
@@ -29,7 +32,7 @@ async def execute(case):
             failed.append(name)
             raise ValueError("Injected failure")
         return {INFO:Device(id=3,equipmentName="演示设备",equipmentType=case["kind"],status="正常"),
-                HIST:[History(id=2,title="上次保养",result="已验收")],PARTS:[Part(name="轴承",stock=4)],
+                HIST:history if history is not None else [History(id=2,title="上次保养",result="已验收")],PARTS:[Part(name="轴承",stock=4)],
                 ORDER:Order(id=123,title="待核实",status="待处理"),CREATE:Created(orderId=456)}[name]
 
     client=AsyncMock()

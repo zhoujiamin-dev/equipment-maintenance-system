@@ -1,0 +1,89 @@
+{
+  "mode": "synthetic / simulated tools / local BM25 / no LLM",
+  "sha256": "db47e774738296d2f6ee96ebfa6c5c4f07be83dee4306390c1ef0e63e44c1f43",
+  "count": 300,
+  "completed": 289,
+  "checks": {
+    "sequence": {
+      "passed": 300,
+      "total": 300
+    },
+    "writes": {
+      "passed": 300,
+      "total": 300
+    },
+    "failure": {
+      "passed": 300,
+      "total": 300
+    },
+    "error_visible": {
+      "passed": 300,
+      "total": 300
+    },
+    "draft": {
+      "passed": 300,
+      "total": 300
+    },
+    "result": {
+      "passed": 300,
+      "total": 300
+    },
+    "report": {
+      "passed": 300,
+      "total": 300
+    },
+    "retrieved": {
+      "passed": 170,
+      "total": 170
+    },
+    "candidate": {
+      "passed": 159,
+      "total": 170
+    },
+    "evidence": {
+      "passed": 170,
+      "total": 170
+    },
+    "reads": {
+      "passed": 60,
+      "total": 60
+    },
+    "condition": {
+      "passed": 20,
+      "total": 20
+    },
+    "refusal": {
+      "passed": 40,
+      "total": 40
+    },
+    "clarification": {
+      "passed": 50,
+      "total": 50
+    },
+    "confirmed": {
+      "passed": 10,
+      "total": 10
+    },
+    "cancelled": {
+      "passed": 10,
+      "total": 10
+    },
+    "degraded": {
+      "passed": 30,
+      "total": 30
+    }
+  },
+  "failed_ids": [
+    "S005",
+    "S013",
+    "S071",
+    "S074",
+    "S214",
+    "S244",
+    "S247",
+    "S282",
+    "S284",
+    "S286",
+    "S292"
+  ]
+}

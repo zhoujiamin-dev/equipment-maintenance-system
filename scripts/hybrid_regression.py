@@ -12,7 +12,8 @@ import psycopg
 from psycopg.conninfo import make_conninfo
 from psycopg import sql
 
-from agent.retrieval import ROOT, index, search
+from agent.retrieval import ROOT, index, search, model_service, tokens
+from agent import hybrid
 
 
 async def verify():
@@ -64,6 +65,22 @@ async def verify():
                 motor = await search("电机温度升高","电机","M-100","r2")
                 assert len(motor)==1 and motor[0]["version"]=="r2"
                 print("BGE 512, rerank, incremental skip, update, deletion, version and model checks passed")
+                # Exercise candidate limits with duplicated content, not a relevance benchmark.
+                await conn.execute("""INSERT INTO maintenance_v2
+                    SELECT 'synthetic-' || n, m.chunk, m.checksum,
+                           jsonb_set(m.doc,'{source}',to_jsonb('synthetic-' || n)),m.embedding
+                    FROM maintenance_v2 m CROSS JOIN generate_series(1,1000) n
+                    WHERE m.source='motor_fault.txt' AND m.chunk=0""")
+                async with conn.transaction():
+                    await hybrid.update_terms(conn,tokens,True)
+                await conn.execute("ANALYZE maintenance_v2")
+                query = "电机温度升高"
+                ranks = await hybrid.candidates(query,tokens(query),"电机","M-100","r2",model_service)
+                assert len(ranks[0])==50 and 0<len(ranks[1])<=50
+                assert all(row["model"]=="M-100" and row["version"]=="r2" for group in ranks for row in group)
+                other = await hybrid.candidates(query,tokens(query),"电机","M-200","r2",model_service)
+                assert not any(other)
+                print("1000 synthetic copies, lexical and semantic counts:",list(map(len,ranks)))
         finally:
             os.environ["KNOWLEDGE_URL"] = base
             await conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(name))

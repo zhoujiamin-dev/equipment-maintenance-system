@@ -25,7 +25,7 @@ Maven 未加入 PATH 时用 `.\scripts\start.ps1 -Maven 'D:\tools\maven\bin\mvn.
 
 1. 区分空白演示和已有库。空白卷由 Compose 按 V1 快照、001、002、003、004、demo 顺序初始化。原始 equipment_db.sql 有 DROP TABLE，demo.sql 添加演示账号和数据。已有库均禁止运行这两个文件。
 2. 对已有 V1 库先做可恢复备份，确认目标实例、主键类型、字符集、已执行版本及停写窗口，在副本演练。比较原表行数、设备、角色和未结工单。MySQL DDL 可能隐式提交，不能依赖整体事务回滚。
-3. 按顺序各执行一次 [001_orders](../backend/equipment-server/sql/001_orders.sql)、[002_tools](../backend/equipment-server/sql/002_tools.sql)、[003_approval](../backend/equipment-server/sql/003_approval.sql)、[004_platform](../backend/equipment-server/sql/004_platform.sql)。已有 V2.0 只需补 004。检查 cache_invalidation、repair_feedback、 work_order.version、唯一键、历史索引、spare_part、order_confirmation、equipment.model 和 VIEWER。旧记录 version 初始 0，request_key 为空。若中断，先核对已存在的列、表和索引，仅补未执行部分。
+3. 按顺序各执行一次 [001_orders](../backend/equipment-server/sql/001_orders.sql)、[002_tools](../backend/equipment-server/sql/002_tools.sql)、[003_approval](../backend/equipment-server/sql/003_approval.sql)、[004_platform](../backend/equipment-server/sql/004_platform.sql)。已有 V2.0 只需补 004。检查 cache_invalidation、repair_feedback、work_order.version、唯一键、历史索引、spare_part、order_confirmation、equipment.model 和 VIEWER。旧记录 version 初始 0，request_key 为空。若中断，先核对已存在的列、表和索引，仅补未执行部分。
 4. 在独立 PG 数据库准备 [pg.sql](../backend/equipment-server/sql/pg.sql)，确认 vector 扩展权限。检查点初次请求由 AsyncPostgresSaver.setup 初始化。V2 建索引使用下节命令，V1 的 knowledge_chunk 单独管理。不要覆盖已有库连接。验证查询、建单、状态和角色后再切换。失败时停写，恢复已验证的备份和对应应用版本。
 5. 本地演练可运行 `python scripts/migration_regression.py`。脚本只操作它新建的无外网临时 MySQL，比较六张旧表原列的值，退出后自动移除该临时容器。
 

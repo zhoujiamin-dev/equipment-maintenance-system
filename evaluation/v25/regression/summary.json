@@ -11,9 +11,9 @@
   "selection": 0.85,
   "simulated_tool_success": 0.9423076923076923,
   "latency_ms": {
-    "50": 18.688,
-    "95": 33.843,
-    "99": 45.282
+    "50": 17.292,
+    "95": 25.318,
+    "99": 27.737
   },
   "faithfulness": null,
   "answer_relevancy": null,

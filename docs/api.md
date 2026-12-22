@@ -44,7 +44,7 @@ JSON 请求，返回 text/event-stream。示例中的设备 ID 仅适用于默�
 
 ## 服务内部
 
-FastAPI GET /health 检查进程，POST /stream 只接收 Java 传递的服务密钥、短时授权、主体和请求 ID。Java 的 /internal/draft 和 /mcp 只允许本次授权。用户 JWT 不能直接调用。MCP 客户端先 initialize、list_tools，再按发现的 Schema 校验。
+FastAPI GET /health 检查进程，POST /stream 只接收 Java 传递的服务密钥、短时授权、主体和请求 ID。Java 的 /internal/draft 和 /mcp 只允许本次授权。用户 JWT 不能直接调用。MCP 客户端先 initialize，未命中缓存时调用 list_tools，再按发现的 Schema 校验。进程内按服务地址缓存，默认 60 秒，工具返回错误时清除。
 
 |工具|参数|响应要点|
 |---|---|---|
@@ -61,3 +61,4 @@ V1 兼容入口 POST /ai/analyze 和 /rag/analyze 使用 equipmentId 查询参�
 - GET /work-order/{id}/feedback 读取状态，无记录返回空对象。维修员或管理员 POST 同一路径，提交 cause（1–240 字符）和 solution（1–500 字符）。仅限已完成、有处理结果的工单，每单一次。
 - 管理员 PUT /work-order/{id}/feedback/review，decision 取 VERIFIED、REJECTED 或 REVOKED。待审核可通过或驳回，已通过可撤销，禁止自审。状态冲突业务码 409。历史工具仅在核验有效且设备匹配时返回 verifiedCause、verifiedSolution。
 - SSE identify 带 plan 与 planner，observe 带 tools 和 ok，assess 检查后续条件。result.report 可含 experience 和 evidence_map。回执核对走 Java 的 /internal/receipt，仅限短授权。
+- POST /agent/receipt 供已登录的维修员或管理员核对自己的操作。提交 session_id、device、draft、digest，返回操作号 operation 和 state，成功时含 orderId。禁止根据客户端提交的用户标识查账。
