@@ -22,6 +22,7 @@ public class DeviceCache {
     private final StringRedisTemplate redis;
     private final ObjectMapper json;
     private final JdbcTemplate db;
+    private final io.micrometer.core.instrument.MeterRegistry metrics;
     private static final String BLOOM = "maintenance:known-devices";
     // Eviction also invalidates the previous loader's lease. A stale read can never refill it.
     private static final DefaultRedisScript<Long> PUBLISH = new DefaultRedisScript<>("""
@@ -39,7 +40,8 @@ public class DeviceCache {
         return found
         """, Long.class);
 
-    public DeviceCache(EquipmentMapper mapper, StringRedisTemplate redis, ObjectMapper json, DataSource source) {
+    public DeviceCache(EquipmentMapper mapper, StringRedisTemplate redis, ObjectMapper json, DataSource source, io.micrometer.core.instrument.MeterRegistry metrics) {
+        this.metrics=metrics;
         this.mapper = mapper;
         this.redis = redis;
         this.json = json;
@@ -67,7 +69,10 @@ public class DeviceCache {
         try {
             for (int attempt=0; attempt<4; attempt++) {
                 String cached = redis.opsForValue().get(key);
-                if (cached!=null) return "-".equals(cached) ? null : json.readValue(cached, Equipment.class);
+                if (cached!=null) {
+                    metrics.counter("maintenance.device.cache","result","hit").increment();
+                    return "-".equals(cached) ? null : json.readValue(cached, Equipment.class);
+                }
                 if (Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(lock,owner,Duration.ofSeconds(4)))) {
                     // Double-check after acquiring the lease. The filter is only a hint during warm-up.
                     cached = redis.opsForValue().get(key);
@@ -88,6 +93,7 @@ public class DeviceCache {
             return mapper.selectById(id);
         }
 
+        metrics.counter("maintenance.device.cache","result","miss").increment();
         Equipment row = mapper.selectById(id);
         try {
             int ttl = ThreadLocalRandom.current().nextInt(540,661);

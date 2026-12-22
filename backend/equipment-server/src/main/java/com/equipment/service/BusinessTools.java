@@ -3,6 +3,7 @@ package com.equipment.service;
 import com.equipment.config.AgentSecurity.Delegation;
 import com.equipment.entity.WorkOrder;
 import com.equipment.modules.approval.ApprovalService;
+import com.equipment.modules.feedback.FeedbackService;
 import com.equipment.exception.BusinessException;
 import jakarta.validation.constraints.*;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -19,8 +20,11 @@ public class BusinessTools {
 
     private final ApprovalService approvals;
 
-    public BusinessTools(ApprovalService approvals, DataSource source, WorkOrderService orders, EquipmentService devices) {
+    private final FeedbackService feedback;
+
+    public BusinessTools(FeedbackService feedback, ApprovalService approvals, DataSource source, WorkOrderService orders, EquipmentService devices) {
         this.sql = new JdbcTemplate(source);
+        this.feedback = feedback;
         this.approvals = approvals;
         this.orders = orders;
         this.devices = devices;
@@ -53,10 +57,7 @@ public class BusinessTools {
                 yield order;
             }
             case "query_spare_parts" -> parts(id);
-            case "search_maintenance_history" -> sql.queryForList("""
-                    SELECT id,title,result,update_time FROM work_order
-                    WHERE equipment_id=? AND status='已完成' ORDER BY update_time DESC,id DESC LIMIT 5
-                    """,id);
+            case "search_maintenance_history" -> feedback.history(id);
             default -> throw new IllegalArgumentException();
         };
     }

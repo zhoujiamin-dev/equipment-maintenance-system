@@ -39,7 +39,17 @@ async def verify():
                 await index(src)
                 initial = await rows()
                 assert len(initial) >= 3 and all(r[3]==512 for r in initial)
+                assert (await (await conn.execute(
+                    "SELECT indexdef FROM pg_indexes WHERE schemaname=%s AND indexname='maintenance_cosine'",
+                    (schema,))).fetchone())[0].find("USING hnsw") >= 0
+                async def term_count():
+                    return (await (await conn.execute(
+                        "SELECT count(*) FROM maintenance_terms WHERE source='pump_fault.txt'")).fetchone())[0]
+                postings = await term_count()
+                assert postings > 0
+                await conn.execute("DELETE FROM maintenance_terms WHERE source='pump_fault.txt'")
                 await index(src)
+                assert await term_count() == postings
                 assert await rows() == initial
                 hits = await search("水泵压力不足，流量下降","水泵")
                 assert hits and hits[0]["source"]=="pump_fault.txt"
@@ -47,6 +57,7 @@ async def verify():
                 (src/"pump_fault.txt").unlink()
                 await index(src)
                 updated = await rows()
+                assert await term_count() == 0
                 assert not any(r[0]=="pump_fault.txt" for r in updated)
                 assert next(r for r in initial if r[0]=="bearing_fault.txt") in updated
                 assert not await search("电机温度升高","电机","M-200","r2")

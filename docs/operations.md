@@ -23,9 +23,9 @@ Maven 未加入 PATH 时用 `.\scripts\start.ps1 -Maven 'D:\tools\maven\bin\mvn.
 
 ## 数据升级
 
-1. 区分空白演示和已有库。空白卷由 Compose 按 V1 快照、001、002、003、demo 顺序初始化。原始 equipment_db.sql 有 DROP TABLE，demo.sql 添加演示账号和数据。已有库均禁止运行这两个文件。
+1. 区分空白演示和已有库。空白卷由 Compose 按 V1 快照、001、002、003、004、demo 顺序初始化。原始 equipment_db.sql 有 DROP TABLE，demo.sql 添加演示账号和数据。已有库均禁止运行这两个文件。
 2. 对已有 V1 库先做可恢复备份，确认目标实例、主键类型、字符集、已执行版本及停写窗口，在副本演练。比较原表行数、设备、角色和未结工单。MySQL DDL 可能隐式提交，不能依赖整体事务回滚。
-3. 按顺序各执行一次 [001_orders](../backend/equipment-server/sql/001_orders.sql)、[002_tools](../backend/equipment-server/sql/002_tools.sql)、[003_approval](../backend/equipment-server/sql/003_approval.sql)。检查 work_order.version、唯一键、历史索引、spare_part、order_confirmation、equipment.model 和 VIEWER。旧记录 version 初始 0，request_key 为空。若中断，先核对已存在的列、表和索引，仅补未执行部分。
+3. 按顺序各执行一次 [001_orders](../backend/equipment-server/sql/001_orders.sql)、[002_tools](../backend/equipment-server/sql/002_tools.sql)、[003_approval](../backend/equipment-server/sql/003_approval.sql)、[004_platform](../backend/equipment-server/sql/004_platform.sql)。已有 V2.0 只需补 004。检查 cache_invalidation、repair_feedback、 work_order.version、唯一键、历史索引、spare_part、order_confirmation、equipment.model 和 VIEWER。旧记录 version 初始 0，request_key 为空。若中断，先核对已存在的列、表和索引，仅补未执行部分。
 4. 在独立 PG 数据库准备 [pg.sql](../backend/equipment-server/sql/pg.sql)，确认 vector 扩展权限。检查点初次请求由 AsyncPostgresSaver.setup 初始化。V2 建索引使用下节命令，V1 的 knowledge_chunk 单独管理。不要覆盖已有库连接。验证查询、建单、状态和角色后再切换。失败时停写，恢复已验证的备份和对应应用版本。
 5. 本地演练可运行 `python scripts/migration_regression.py`。脚本只操作它新建的无外网临时 MySQL，比较六张旧表原列的值，退出后自动移除该临时容器。
 
@@ -69,7 +69,7 @@ test.ps1 运行 Maven 测试、安装 Python 依赖、跑 pytest、npm ci 和构
 |症状|先查什么|
 |---|---|
 |Docker 管道失败|检查 Docker Desktop 和 docker version 的 Server 部分。先确认其他项目状态，再决定是否重启引擎|
-|MySQL 已启动，Java 503|核实 001–003、数据库用户和 JDBC 目标。健康检查读取 MySQL 表结构，不能指向 PG。已有卷不会重放初始化脚本|
+|MySQL 已启动，Java 503|核实 001–004、数据库用户和 JDBC 目标。健康检查读取 MySQL 表结构，不能指向 PG。已有卷不会重放初始化脚本|
 |中文乱码|核查源文件 UTF-8、客户端 SET NAMES utf8mb4 和库中实际值。修改 SQL 文件不会修复既有数据|
 |登录后空页面或 401|确认浏览器使用 localhost，Java 已健康，重新登录。切换测试环境时旧 JWT 失效|
 |SSE 报错或无响应|查 docker compose ps 和 server、agent 最近日志。按 request_id、trace_id、session_id 关联。检查共享密钥、PG、并发和超时。日志对外提供前脱敏|
@@ -77,4 +77,10 @@ test.ps1 运行 Maven 测试、安装 Python 依赖、跑 pytest、npm ci 和构
 |没有向量结果|确认服务 /health、BGE_URL、512 维向量、索引版本、型号和资料完整性。检索与检查点共用 PG 时，PG 离线可导致整轮 Agent 不可用|
 |重复 409|核对版本、同键请求体、数据库唯一索引和旧客户端时间桶。禁止在结果未知时自动换键重发|
 
-演示采用单个 Java 和 Agent 实例。多副本前需处理授权共享、会话互斥、缓存失效传播和日志合规。不要直接将本配置作为生产部署。
+演示采用单个 Java 和 Agent 实例。V2.5 已在共享 MySQL、Redis 和 PG 的两组进程间测试授权、回执、会话锁及失效。仍需根据实际部署验证容量和故障切换。不要直接将本配置作为生产部署。
+
+## V2.5 启动与观测
+
+默认演示项目的 scripts/start.ps1 等待 MySQL 就绪，执行挂载的 04.sql 追加两张表。手动部署要先确认目标库并备份，再补 004。旧混检索引需重新运行一次建索引命令以补齐词项。V1、V2 使用独立卷。
+
+配置独立随机 MONITOR_TOKEN 后，用 Authorization 请求头传 Bearer 令牌。Java 的 /actuator/prometheus 提供 maintenance_agent_gateway_seconds 和 maintenance_mcp_tool_seconds，管理员也可登录读取。Agent 内网的 /metrics 提供 maintenance_agent_turn_seconds、maintenance_agent_tool_seconds、maintenance_retrieval_seconds 和 maintenance_agent_tokens_total。默认不启用监控令牌。按 action、outcome、tool 或 path 聚合，避免在标签写入用户或会话标识。可选 OTEL_EXPORTER_OTLP_TRACES_ENDPOINT 填写可信 OTLP HTTP 接收端完整地址（含 /v1/traces）。按去掉连字符的 request_id 关联 Java 请求日志与 Agent trace。

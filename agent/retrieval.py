@@ -1,6 +1,9 @@
 """Local BM25 fallback and optional pgvector/BGE hybrid retrieval."""
 import asyncio
-from agent.context import evidence_context
+from functools import lru_cache
+from agent import hybrid as pgsearch
+from agent.context import evidence_context, verified_experience
+from agent.telemetry import RETRIEVAL,TRACER
 from hashlib import sha256
 import json
 import os
@@ -62,46 +65,65 @@ async def index(root=ROOT):
         await conn.execute("""CREATE TABLE IF NOT EXISTS maintenance_v2(
             source text, chunk int, checksum text, doc jsonb, embedding vector(512), PRIMARY KEY(source,chunk))""")
         await conn.execute("SELECT pg_advisory_xact_lock(724032)")
+        await pgsearch.prepare(conn)
         old = dict(await (await conn.execute("SELECT DISTINCT source,checksum FROM maintenance_v2")).fetchall())
         names = {d["source"] for d in docs}
+        changed = bool(old.keys()-names)
         for source in old.keys()-names:
             await conn.execute("DELETE FROM maintenance_v2 WHERE source=%s",(source,))
         for source in names:
             group = [d for d in docs if d["source"]==source]
             if old.get(source)==group[0]["checksum"]:
                 continue
+            changed = True
             vectors = (await model_service("/embed",{"texts":[d["text"] for d in group]}))["vectors"]
             await conn.execute("DELETE FROM maintenance_v2 WHERE source=%s",(source,))
             for doc,v in zip(group,vectors,strict=True):
                 await conn.execute("INSERT INTO maintenance_v2 VALUES (%s,%s,%s,%s::jsonb,%s::vector)",
                                    (source,doc["chunk"],doc["checksum"],json.dumps(doc),json.dumps(v)))
 
+        await pgsearch.update_terms(conn,tokens,changed)
+
+
+@lru_cache(maxsize=12)
+def local_bm25(root,stamp,kind,model,version):
+    docs = [d for d in documents(root) if (not version or d["version"]==version)
+            and (not d["model"] or d["model"]==model)
+            and (d["kind"] in ("通用","轴承",kind) or not kind)
+            and not INJECTION.search(d["text"]) and tokens(d["text"])]
+    return docs, BM25Plus([tokens(d["text"]) for d in docs]) if docs else None
+
 
 async def search(query,kind="",model="",version="",*,local=False):
     hybrid = not local and bool(os.getenv("KNOWLEDGE_URL") and os.getenv("BGE_URL"))
     if hybrid:
-        import psycopg
-        vector = (await model_service("/embed",{"texts":[query]}))["vectors"][0]
-        async with await psycopg.AsyncConnection.connect(os.environ["KNOWLEDGE_URL"],connect_timeout=4) as db:
-            rows = await (await db.execute("SELECT doc FROM maintenance_v2 ORDER BY embedding <=> %s::vector",
-                                           (json.dumps(vector),))).fetchall()
-        docs = [r[0] for r in rows]
+        groups = await pgsearch.candidates(query,tokens(query),kind,model,version,model_service)
+        records, ranks = {}, []
+        for group in groups:
+            ranked=[]
+            for doc in group:
+                if INJECTION.search(doc["text"]):
+                    continue
+                key=(doc["source"],doc["chunk"])
+                if key in records and records[key]["checksum"]!=doc["checksum"]:
+                    raise ValueError("Index changed while reading candidates")
+                records[key]=doc
+                ranked.append(key)
+            ranks.append(ranked)
+        docs = [records[k] for k in rrf(*ranks)]
+        if not docs:
+            return []
+        scores = (await model_service("/rerank",dict(query=query,texts=[d["text"] for d in docs])))["scores"]
+        ids = [i for _,i in sorted(zip(scores,range(len(docs)),strict=True),reverse=True)]
     else:
-        docs = list(documents(ROOT))
-    docs = [d for d in docs if (not version or d["version"]==version)
-            and (not d["model"] or d["model"]==model)
-            and (d["kind"] in ("通用","轴承",kind) or not kind)
-            and not INJECTION.search(d["text"])]
-    if not docs:
-        return []
-    bm = BM25Plus([tokens(d["text"]) for d in docs])
-    scores = bm.get_scores(tokens(query))
-    lexical = sorted(range(len(docs)),key=scores.__getitem__,reverse=True)[:20]
-    ids = rrf(lexical,range(min(20,len(docs)))) if hybrid else lexical
-    if hybrid:
-        scores = (await model_service("/rerank",dict(query=query,texts=[docs[i]["text"] for i in ids])))["scores"]
-        ids = [i for _,i in sorted(zip(scores,ids,strict=True),reverse=True)]
-    signals = [x for x in SIGNS if x in query]
+        stamp=tuple(sorted((p.name,p.stat().st_mtime_ns,p.stat().st_size)
+                           for p in ROOT.iterdir() if p.suffix in (".txt",".json"))) if ROOT.is_dir() else ()
+        docs,bm=local_bm25(ROOT,stamp,kind,model,version)
+        if not docs:
+            return []
+        scores=bm.get_scores(tokens(query))
+        ids=sorted(range(len(docs)),key=scores.__getitem__,reverse=True)[:20]
+    signals=[x for x in SIGNS if x in query]
     return [docs[i] for i in ids if any(x in docs[i]["text"] for x in signals)][:3]
 
 
@@ -143,6 +165,9 @@ async def report(s,guard):
         return refusal
     if INJECTION.search(fault) or any(x in fault for x in ("空压机","空调","机器人")):
         return refusal
+    mentioned = {k for k in ("水泵","电机") if k in fault}
+    if kind in ("水泵","电机") and mentioned and kind not in mentioned:
+        return dict(refusal,answer="描述与设备档案的类型不一致，证据不足，请先核对设备。")
     query = kind+" "+fault
     hybrid = bool(os.getenv("KNOWLEDGE_URL") and os.getenv("BGE_URL"))
     mode = "BGE 混检" if hybrid else "本地 BM25"
@@ -150,14 +175,17 @@ async def report(s,guard):
     async def retrieve(text):
         nonlocal hybrid, mode
         try:
-            return await search(text, kind or "通用", device.get("model"), local=not hybrid)
+            with RETRIEVAL.labels("hybrid" if hybrid else "local").time(), TRACER.start_as_current_span(
+                    "knowledge.search",record_exception=False,set_status_on_exception=False):
+                return await search(text, kind or "通用", device.get("model"), local=not hybrid)
         except (httpx.HTTPError, psycopg.Error, KeyError, ValueError, TimeoutError) as exc:
             if not hybrid:
                 raise
             logging.warning("retrieval_fallback reason=%s",type(exc).__name__)
             hybrid = False
             mode = "本地 BM25 · 混检不可用"
-            return await search(text, kind or "通用", device.get("model"), local=True)
+            with RETRIEVAL.labels("fallback").time():
+                return await search(text, kind or "通用", device.get("model"), local=True)
 
     docs = await retrieve(query)
     if not docs:
@@ -181,8 +209,13 @@ async def report(s,guard):
         mode += " · 未调用模型"
     if not causes:
         return refusal
+    if not lines(docs,"排查建议"):
+        return refusal
     sources = [{k:d[k] for k in ("version","source","chunk","text")} for d in docs]
-    report = dict(facts=fault,possible=causes[:3],basis=[d["source"]+" @"+d["version"] for d in docs],
+    evidence_map = [{"cause":c,"refs":[i+1 for i,d in enumerate(docs) if c in d["text"]]} for c in causes[:3]]
+    if not all(row["refs"] for row in evidence_map):
+        return refusal
+    report = dict(experience=verified_experience(s),evidence_map=evidence_map,facts=fault,possible=causes[:3],basis=[d["source"]+" @"+d["version"] for d in docs],
                   steps=lines(docs,"排查建议")[:4],risk="尚未确诊。高风险操作仅限具备资质的人员处理。",
                   parts=[p for p in results.get("query_spare_parts",[]) if any(p["name"] in d["text"] for d in docs)],
                   sources=sources,recommend_order=True,mode=mode)

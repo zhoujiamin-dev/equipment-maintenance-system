@@ -149,3 +149,11 @@
 - [x] GrantStore Redis 短授权按主体共享限流，DeviceCache 共享短租约、布隆提示、负缓存、Lua 校验持有者、提交后删除并按 MySQL 队列重投。agent/runtime.py 每进程连接池，同会话绑定 PG 连接级锁。双进程首次建表复现阻塞锁与并发建索引死锁，改用有界 try-lock 轮询。scripts/session_regression.py 在空 schema 并行初始化、争用、释放通过。
 - [x] em25lab 临时 MySQL/PG 和独立 Redis，Java 48080/48081、Agent 48000/48002，MCP 回调到第二台 Java。scripts/cluster_regression.py 交替实例确认、丢弃回执、恢复、再确认仍为 #5，跨账号查回执失败、设备资料不能覆盖故障状态，切换实例流转和缓存刷新通过。approval_regression.py 通过。暂停隔离 Redis，Agent 降级，order_regression.check 设备 5 同键 24 次均成功，仅 #6，独立故障 #7，恢复后失效队列 0。缓存失效为最终一致，重连至重投之间仍有短暂旧值窗口。
 - [!] A1 agent/planner.py、workflow.py、DiagnosisView 实现组合任务规划与结果检查，模型只能排列允许的只读任务，条件任务按真实结果跳过。pytest 21 项通过，真实模型和新版 UI 待后续联调。
+
+### 2026-12-22 · V2.5 · A1 / A2 / A5 / A7 · 基点 082049d
+
+- [x] codex/agent-v2.5，在 D 盘恢复，em25lab 独立临时库。agent/planner.py 一次真实 DeepSeek 合成请求返回允许的三步计划，103 Token。scripts/browser_test.py 在 Chrome 通过条件查询（历史无滤网故障，跳过库存）、追问、确认、查看 #10。其余在线联调关闭大模型。
+- [x] agent/hybrid.py 和 retrieval.py，python -m agent.retrieval 后 python -m scripts.hybrid_regression 在独立 schema 通过本机 CPU BGE、512 维、重排、HNSW 存在、词项补建、增量、删除、型号和版本检查。仅小语料功能验证，不推断大库性能。
+- [x] modules/feedback、context.py、WorkOrderView。首次联调发现新旧表排序规则不同，改用二进制精确比较。Maven 离线 package 2/2，python -m scripts.feedback_regression 验证 #7 提交、越权拒绝、审核、型号变化、撤回、不可删除。scripts.cluster_regression 恢复 #8、重放和跨主体回执均通过。隔离库重复执行 004 成功，未动既有演示卷。
+- [x] Java Actuator、Python Prometheus 和 OpenTelemetry。两台 Java 匿名 401，Agent 匿名 403，监控凭据访问均 200 并观察到网关、MCP 和 Agent 耗时。pytest -q tests 22 项通过，含内存导出器父子链路、预算中断后返回部分快照仍标错。未连接外部采集器，也未重建整套镜像。
+- [-] A8 旧集 python -m evaluation.run 改写入 evaluation/v25/regression，行为 300/300，严格 255/300，45 例为注入、库外或无关追问提前停止读取。下一步冻结独立样本，分别核对证据、工具、副作用和拒答。

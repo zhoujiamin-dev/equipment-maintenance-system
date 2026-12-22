@@ -19,6 +19,10 @@ with sync_playwright() as p:
         def send(text):
             page.locator(".diagnosis textarea").fill(text)
             page.locator(".diagnosis footer button").click()
+        send("先查设备档案和维修历史，如果发现滤网故障才查库存")
+        page.locator(".progress").filter(has_text="计划").wait_for()
+        page.get_by_text("已跳过库存查询",exact=False).first.wait_for()
+        print("Conditional plan and skipped stock query OK")
         send("设备异常振动并伴随温度升高")
         page.get_by_text("请补充具体异常",exact=False).first.wait_for()
         send("电机负载运行持续30分钟")

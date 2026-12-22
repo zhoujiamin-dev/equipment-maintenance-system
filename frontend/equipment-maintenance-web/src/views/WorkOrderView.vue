@@ -14,6 +14,37 @@ const route = useRoute()
 const canWrite = ['ADMIN','WORKER'].includes(localStorage.getItem('role') || '')
 const equipment = ref<{id:number;equipmentNo:string;equipmentName:string}[]>([])
 const submitting = ref(false)
+const admin=localStorage.getItem('role')==='ADMIN'
+const feedbackId=ref<number>()
+const feedbackOpen=ref(false)
+const saving=ref(false)
+const feedback=ref({state:'',cause:'',solution:''})
+const stateLabel:Record<string,string>={PENDING:'待管理员核验',VERIFIED:'已核验',REJECTED:'未采纳',REVOKED:'已撤销'}
+
+async function openFeedback(id:number) {
+  const res=await api.get('/work-order/'+id+'/feedback')
+  if(res.data.code!==200) return ElMessage.error(res.data.message)
+  feedbackId.value=id
+  feedback.value={state:'',cause:'',solution:'',...res.data.data}
+  feedbackOpen.value=true
+}
+
+async function saveFeedback(decision?:string) {
+  if(saving.value || !feedbackId.value) return
+  saving.value=true
+  const url='/work-order/'+feedbackId.value+'/feedback'
+  const {cause,solution}=feedback.value
+  try {
+    const res=decision ? await api.put(url+'/review',{decision})
+      : await api.post(url,{cause:cause.trim(),solution:solution.trim()})
+    if(res.data.code!==200) return ElMessage.error(res.data.message)
+    feedback.value=res.data.data
+    ElMessage.success(stateLabel[feedback.value.state] || '已保存')
+    feedbackOpen.value=false
+  }catch{
+    ElMessage.warning('操作未确认，请重新打开反馈核对结果')
+  }finally{ saving.value=false }
+}
 let requestKey = crypto.randomUUID()
 async function reject(id:number, version:number){
   const res=await api.put('/work-order/'+id+'/status',null,{params:{status:'已驳回',version}})
@@ -286,12 +317,8 @@ onMounted(async () => {
               完成维修
             </el-button>
 
-            <span
-              v-if="scope.row.status === '已完成'"
-              class="finished-text"
-            >
-              已结束
-            </span>
+            <el-button v-if="scope.row.status === '已完成'" link type="primary"
+              @click="openFeedback(scope.row.id)">维修反馈</el-button>
 
           </template>
         </el-table-column>
@@ -314,6 +341,31 @@ onMounted(async () => {
       </div>
 
     </section>
+
+    <el-dialog v-model="feedbackOpen" :title="'维修反馈 · 工单 #'+feedbackId" width="min(520px,90vw)">
+      <el-tag v-if="feedback.state">{{stateLabel[feedback.state]}}</el-tag>
+      <p v-if="feedback.state || canWrite">仅经其他管理员核验的维修经验用于后续同设备诊断。</p>
+      <p v-else>尚无现场反馈</p>
+      <el-form v-if="feedback.state || canWrite" label-position="top">
+        <el-form-item label="现场确认的原因">
+          <el-input v-model="feedback.cause" :readonly="!!feedback.state" maxlength="240"/>
+        </el-form-item>
+        <el-form-item label="实际措施和复测结果">
+          <el-input v-model="feedback.solution" :readonly="!!feedback.state" type="textarea" :rows="4" maxlength="500"/>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="feedbackOpen=false">关闭</el-button>
+        <el-button v-if="!feedback.state && canWrite" :loading="saving" type="primary"
+          :disabled="!feedback.cause.trim() || !feedback.solution.trim()" @click="saveFeedback()">提交核验</el-button>
+        <template v-if="admin && feedback.state==='PENDING'">
+          <el-button :disabled="saving" @click="saveFeedback('REJECTED')">不采纳</el-button>
+          <el-button :loading="saving" type="primary" @click="saveFeedback('VERIFIED')">核验通过</el-button>
+        </template>
+        <el-button v-if="admin && feedback.state==='VERIFIED'" :disabled="saving"
+          type="danger" plain @click="saveFeedback('REVOKED')">撤销核验</el-button>
+      </template>
+    </el-dialog>
 
     <!-- 新增工单 -->
     <el-dialog

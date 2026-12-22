@@ -18,6 +18,7 @@ import java.util.*;
 @RestController
 public class AgentGateway {
     private final AgentSecurity security;
+    private final io.micrometer.core.instrument.MeterRegistry metrics;
     private final ObjectMapper json;
     private final ApprovalService tools;
     private final CircuitBreaker breaker = CircuitBreaker.of("agent",
@@ -28,7 +29,9 @@ public class AgentGateway {
     @Value("${AGENT_URL:http://127.0.0.1:8000}") String url;
     @Value("${AGENT_SECRET:}") String secret;
 
-    public AgentGateway(AgentSecurity security, ObjectMapper json, ApprovalService tools) {
+    public AgentGateway(AgentSecurity security, ObjectMapper json, ApprovalService tools,
+                        io.micrometer.core.instrument.MeterRegistry metrics) {
+        this.metrics=metrics;
         this.tools = tools;
         this.security = security;
         this.json = json;
@@ -55,6 +58,7 @@ public class AgentGateway {
         response.setHeader("X-Accel-Buffering","no");
         return out -> {
             UUID request = UUID.randomUUID();
+            long start = System.nanoTime();
             if (turn.action.equals("cancel") && !tools.cancel(actor,turn.session_id,turn.device,turn.draft,turn.digest)) {
                 out.write("data: {\"stage\":\"error\",\"message\":\"草稿无效或已提交，请核对工单\"}\n\n".getBytes(StandardCharsets.UTF_8));
                 return;
@@ -78,6 +82,8 @@ public class AgentGateway {
                             conn.setRequestProperty("X-Grant",grant);
                             conn.setRequestProperty("X-Actor",actor.toString());
                             conn.setRequestProperty("X-Request-Id",request.toString());
+                            conn.setRequestProperty("traceparent","00-"+request.toString().replace("-","")
+                                    +"-"+UUID.randomUUID().toString().replace("-","").substring(0,16)+"-01");
                             try (var body = conn.getOutputStream()) { json.writeValue(body,turn); }
                             try (var in = conn.getInputStream()) {
                                 byte[] buf = new byte[4096];
@@ -88,8 +94,12 @@ public class AgentGateway {
                     });
                 } finally { security.revoke(grant); }
             } catch (Exception ex) {
+                metrics.counter("maintenance.agent.gateway.failures").increment();
                 log.warn("request_id={} agent_failure={}",request,ex.getClass().getSimpleName());
                 out.write("data: {\"stage\":\"error\",\"message\":\"诊断暂不可用，可手工报修或恢复会话核对结果\"}\n\n".getBytes(StandardCharsets.UTF_8));
+            } finally {
+                metrics.timer("maintenance.agent.gateway","action",turn.action)
+                        .record(System.nanoTime()-start,java.util.concurrent.TimeUnit.NANOSECONDS);
             }
         };
     }

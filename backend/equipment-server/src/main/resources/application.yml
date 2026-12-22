@@ -37,3 +37,13 @@ pgvector:
 
 embedding:
   url: ${EMBEDDING_URL:http://127.0.0.1:8001/embed}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: prometheus
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true

@@ -6,6 +6,8 @@ type Device = {id:number;equipmentName:string;equipmentNo:string;status:string}
 type Part = {name:string;stock:number}
 type Draft = {draft:string;digest:string;content:{device:number;description:string;title:string;evidence:string}}
 type Report = {
+  experience?:{order:number;cause:string;solution:string}[]
+  evidence_map?:{cause:string;refs:number[]}[]
   facts:string;possible:string[];steps:string[];risk:string;parts:Part[];mode:string;recommend_order:boolean
   sources:{version:string;source:string;text:string;chunk:number}[]
 }
@@ -120,14 +122,25 @@ onMounted(async()=>{devices.value=(await api.get('/equipment/list')).data.data})
    <small>{{result.report.mode}}</small>
    <h3>{{result.report.facts}}</h3>
    <h4>可能原因 · 待验证</h4>
-   <ul><li v-for="v in result.report.possible" :key="v">{{v}}</li></ul>
+   <ul>
+    <li v-for="(v,i) in result.report.possible" :key="v">{{v}}
+      <small v-if="result.report.evidence_map?.[i]"> 依据 {{result.report.evidence_map[i]?.refs.join('、')}}</small>
+    </li>
+   </ul>
+   <template v-if="result.report.experience?.length">
+    <h4>已核验维修经验 · 仅供对照</h4>
+    <div v-for="e in result.report.experience" :key="e.order">
+      <router-link :to="'/work-orders?id='+e.order">工单 #{{e.order}}</router-link>
+      <p>{{e.cause}} · {{e.solution}}</p>
+    </div>
+   </template>
    <h4>建议核查</h4>
    <ol><li v-for="v in result.report.steps" :key="v">{{v}}</li></ol>
    <p v-for="p in result.report.parts" :key="p.name">{{p.name}} · 可用库存 {{p.stock}}</p>
    <el-alert :title="result.report.risk" type="warning" :closable="false"/>
    <h4>判断依据</h4>
-   <details v-for="s in result.report.sources" :key="s.source+s.chunk">
-    <summary>{{s.source}} · {{s.version}} · 片段 {{s.chunk+1}}</summary><pre>{{s.text}}</pre>
+   <details v-for="(s,i) in result.report.sources" :key="s.source+s.chunk">
+    <summary>{{i+1}}. {{s.source}} · {{s.version}} · 片段 {{s.chunk+1}}</summary><pre>{{s.text}}</pre>
    </details>
    <el-button v-if="canWrite && result.report.recommend_order && !result.draft" :disabled="busy" type="primary" @click="send('order')">生成工单草稿</el-button>
   </article>

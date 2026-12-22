@@ -5,8 +5,11 @@
 ```mermaid
 flowchart TB
  UI[Vue 3 + Element Plus] <-->|REST / SSE| J[Spring Boot 业务入口]
- J --> DB[(MySQL 设备 工单 备件)]
- J --> R[(Redis 缓存 幂等)]
+ J --> DB[(MySQL 设备 工单 备件 审批 反馈 失效队列)]
+ J -.-> O[Prometheus 指标]
+ A -.-> O
+ A -.-> E[可选 OTLP HTTP]
+ J --> R[(Redis 缓存 幂等 短授权)]
  J <-->|HTTP / SSE| A[FastAPI]
  A --> G[LangGraph StateGraph]
  G --> H[Harness 预算 权限 循环检测]
@@ -87,10 +90,12 @@ erDiagram
 
 ## 落地细节与边界
 
-- 默认部署是 web、server、mysql、redis、agent、pg 六个服务。hybrid 配置另起 models，也可对接宿主机 BGE。业务网络不直接连 Agent，Java 作为两张网络的共同节点。Redis 为可丢弃加速层，MySQL 订单和 PG 检查点分别持久化。
-- AgentGateway 校验 JWT 主体和角色，按请求生成 90 秒授权并在流结束后收回。request_id 与 trace_id 使用同一次请求 UUID，多轮通过 session_id 关联。FastAPI 按阶段输出 JSON 日志，仅含关联 ID、阶段、工具名称、预算和异常类型。授权存在单个 Java 进程内。MCP 采用无状态 Streamable HTTP，Python 通过短时授权调用。草稿准备经内部 HTTP，确认写入经 MCP。取消只更新确认记录和会话状态，不写工单或设备。
-- Java 使用 Resilience4j 限流与熔断，连接和读超时分别由 HTTP 客户端设置为 2.5 和 65 秒。Python 默认单进程最多 8 个活跃请求，同一会话互斥，总超时 55 秒。Harness 默认最多 24 步、8 次工具、2 次模型、6000 个模型 Token、相同调用最多 2 次。确认和提问各自计量。
-- StateGraph 真实节点为 identify、observe、diagnose、draft、approve、commit、finish。规划和按观察调整在前两个节点中完成，有限改写在 retrieval.report 内完成。DeepSeek 只返回原文候选序号，不能构造工具参数。证据判断基于设备类别、信号词和候选资料，误匹配仍需人工复核。
-- 设备事实按调用重新读取，最近五张完成单作为可核查记录，最多向模型提供三条去重结果。窗口默认六轮，摘要只保留裁剪过的用户描述。旧会话恢复显示当时的快照。检查点以用户、设备、会话为键，不做租户隔离。没有独立的维修方案反馈表。
-- PG 的 maintenance_v2 保存文档元数据和 512 维向量。当前按向量顺序读出候选后在进程内筛选和计算 BM25，适合小型示例。文档版本可由 search 参数限制，交互入口使用现行索引。原 V1 knowledge_chunk 独立。模型异常可回退摘录，若检查点数据库不可用则网关提示手工报修。
+- 默认部署是 web、server、mysql、redis、agent、pg 六个服务。hybrid 配置另起 models，也可对接宿主机 BGE。业务网络不直接连 Agent，Java 作为两张网络的共同节点。Redis 缓存可重建，短授权不可用时停止 Agent 操作，手工业务仍可用，MySQL 订单和 PG 检查点分别持久化。
+- AgentGateway 校验 JWT 主体和角色，按请求生成 90 秒授权并在流结束后收回。request_id 与 trace_id 使用同一次请求 UUID，多轮通过 session_id 关联。FastAPI 按阶段输出 JSON 日志，仅含关联 ID、阶段、工具名称、预算和异常类型。短授权存于 Redis，绑定用户、设备、会话、审批和到期时间。Java 生成 W3C traceparent，Agent 可选导出服务端、检索和工具跨度。MCP 采用无状态 Streamable HTTP，Python 通过短时授权调用。草稿准备经内部 HTTP，确认写入经 MCP。取消只更新确认记录和会话状态，不写工单或设备。
+- Java 使用 Resilience4j 限流与熔断，连接和读超时分别由 HTTP 客户端设置为 2.5 和 65 秒。Python 默认单进程最多 8 个活跃请求，PG 连接池通过连接级建议锁跨进程互斥同一会话，SQLite 仅限单进程，总超时 55 秒。Harness 默认最多 24 步、8 次工具、2 次模型、6000 个模型 Token、相同调用最多 2 次。确认和提问各自计量。
+- StateGraph 真实节点为 identify、observe、assess、diagnose、draft、approve、commit、finish。identify 生成计划，observe 读取，assess 检查依赖与工具结果后调整后续任务，有限改写在 retrieval.report 内完成。DeepSeek 可排列预选只读步骤或返回原文候选序号，不能构造工具参数。证据判断基于设备类别、信号词和候选资料，误匹配仍需人工复核。
+- 设备事实按调用重新读取，最近五张完成单作为可核查记录，最多向模型提供三条去重结果。窗口默认六轮，摘要只保留裁剪过的用户描述。旧会话恢复显示当时的快照。检查点以用户、设备、会话为键，不做租户隔离。repair_feedback 保存已完成工单的反馈。另一管理员核验且设备类型、型号仍匹配才可作为经验。撤销影响新诊断，既有快照保留。
+- PG 的 maintenance_v2 保存文档元数据和 512 维向量。PG 内先限定设备类型、型号与版本，持久化 BM25 词频与语料统计，向量余弦 HNSW 与词法检索并发，各取最多 50 项，RRF 取 20，重排后保留最多 3 项。混检故障回退按文件变更缓存的本地 BM25。近似索引遇高选择性过滤可能少召回。文档版本可由 search 参数限制，交互入口使用现行索引。原 V1 knowledge_chunk 独立。模型异常可回退摘录，若检查点数据库不可用则网关提示手工报修。
 - 图中虚线表示评测能力。RAGAS 读取已归档的合成回答。LangSmith 目前只在 evaluation.compare 可选接入，未验证远端追踪。运行参数和证据见[运维](operations.md)及[实验](evaluation.md)。
+
+- 工单写入使用 MySQL 唯一键与事务。草稿 UUID 标识审批操作，恢复时先查 Java 回执，确认结果丢失不自动重发写操作。设备资料 DTO 不接受状态修改。缓存使用按设备租约，提交后失效，MySQL 队列重投，允许短时旧值。

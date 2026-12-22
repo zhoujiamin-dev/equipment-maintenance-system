@@ -20,6 +20,9 @@ import com.equipment.modules.approval.GrantStore;
 public class AgentSecurity {
     public record Delegation(long actor, UUID session, UUID approved, String digest, long device, String role, UUID trace, long expires) {}
     private final GrantStore grants;
+    @org.springframework.beans.factory.annotation.Value("${MONITOR_TOKEN:}")
+    private String monitorToken;
+
 
     public AgentSecurity(GrantStore grants) { this.grants = grants; }
 
@@ -38,7 +41,8 @@ public class AgentSecurity {
                     .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                     .requestMatchers("/auth/login","/health").permitAll()
                     .requestMatchers("/mcp","/internal/draft","/internal/receipt").hasRole("AGENT")
-                    .requestMatchers("/knowledge-vector/**", "/parts/save").hasRole("ADMIN")
+                    .requestMatchers("/actuator/prometheus").hasAnyRole("MONITOR","ADMIN")
+                    .requestMatchers("/knowledge-vector/**", "/parts/save","/work-order/*/feedback/review","/actuator/**").hasRole("ADMIN")
                     .requestMatchers(org.springframework.http.HttpMethod.DELETE, "/**").hasRole("ADMIN")
                     .requestMatchers("/agent/stream").hasAnyRole("WORKER","ADMIN","VIEWER")
                     .requestMatchers(org.springframework.http.HttpMethod.GET,"/equipment/**","/work-order/**","/parts/**")
@@ -53,7 +57,11 @@ public class AgentSecurity {
                             return;
                         }
                         String role;
-                        if (path.equals("/mcp") || path.equals("/internal/draft") || path.equals("/internal/receipt")) {
+                        if (path.equals("/actuator/prometheus") && !monitorToken.isBlank()
+                                && ("Bearer "+monitorToken).equals(req.getHeader("Authorization"))) {
+                            role = "MONITOR";
+                            req.setAttribute("actor", "metrics");
+                        } else if (path.equals("/mcp") || path.equals("/internal/draft") || path.equals("/internal/receipt")) {
                             Delegation g = grants.get(Objects.toString(req.getHeader("X-Grant"), ""));
                             if (g == null || g.expires() <= System.currentTimeMillis()) { res.sendError(403); return; }
                             req.setAttribute("grant", g);

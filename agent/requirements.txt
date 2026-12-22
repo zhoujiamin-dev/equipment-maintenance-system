@@ -12,3 +12,6 @@ httpx>=0.28,<1
 pydantic>=2.11,<3
 rank-bm25==0.2.2
 langsmith==0.18.0
+prometheus-client==0.27.0
+opentelemetry-sdk==1.46.2
+opentelemetry-exporter-otlp-proto-http==1.46.2

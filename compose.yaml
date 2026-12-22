@@ -53,6 +53,7 @@ services:
       REDIS_HOST: redis
       SPRING_DATA_REDIS_TIMEOUT: 500ms
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      MONITOR_TOKEN: ${MONITOR_TOKEN:-}
       AGENT_SECRET: ${AGENT_SECRET:?set AGENT_SECRET}
       AGENT_URL: http://agent:8000
       PGVECTOR_URL: jdbc:postgresql://pg:5432/equipment_rag
@@ -73,12 +74,15 @@ services:
       dockerfile: agent/Dockerfile
     environment:
       JAVA_URL: http://server:8080
+      MONITOR_TOKEN: ${MONITOR_TOKEN:-}
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}
       AGENT_SECRET: ${AGENT_SECRET}
       CHECKPOINT_URL: postgresql://postgres:${PGVECTOR_PASSWORD}@pg:5432/equipment_rag
       KNOWLEDGE_URL: postgresql://postgres:${PGVECTOR_PASSWORD}@pg:5432/equipment_rag
       BGE_URL: ${BGE_URL:-}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-v4-flash}
+      SCHEMA_TTL: ${SCHEMA_TTL:-60}
       MAX_ACTIVE: ${MAX_ACTIVE:-8}
       TASK_SECONDS: ${TASK_SECONDS:-55}
       MAX_STEPS: ${MAX_STEPS:-24}

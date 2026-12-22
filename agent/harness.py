@@ -4,6 +4,7 @@ import json
 import logging
 import os
 from time import monotonic
+from agent.telemetry import USAGE,tool_span
 
 
 class BudgetExceeded(RuntimeError):
@@ -21,6 +22,8 @@ class Harness:
 
     def charge(self, key, amount=1):
         self.used[key] += amount
+        if key=="tokens":
+            USAGE.inc(amount)
         if self.used[key] > self.limits[key] or monotonic()-self.start >= self.limits["seconds"]:
             raise BudgetExceeded(key)
 
@@ -42,8 +45,9 @@ class Harness:
                 raise BudgetExceeded("repeats")
             logging.info("tool=%s attempt=%d", name, attempt+1)
             try:
-                async with asyncio.timeout(8):
-                    return await call(name, args)
+                with tool_span(name):
+                    async with asyncio.timeout(8):
+                        return await call(name, args)
             except (TimeoutError, ConnectionError):
                 if write or attempt:
                     raise

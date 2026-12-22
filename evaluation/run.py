@@ -93,7 +93,8 @@ async def execute(case):
                 completed=bool(ok and selection and hit is not False and candidate and grounded))
 
 
-async def main():
+async def main(output):
+    output.mkdir(parents=True,exist_ok=True)
     rows=[]
     for line in Path("evaluation/cases.jsonl").read_text(encoding="utf8").splitlines():
         start=time.perf_counter()
@@ -112,10 +113,16 @@ async def main():
         simulated_tool_success=1-sum(len(r["failed"]) for r in rows)/sum(len(r["tools"]) for r in rows),
         latency_ms={str(p):samples[math.ceil(len(rows)*p/100)-1] for p in (50,95,99)},
         faithfulness=None,answer_relevancy=None,average_tokens=None)
-    Path("evaluation/raw.jsonl").write_text("".join(json.dumps(r)+"\n" for r in rows),encoding="utf8")
-    Path("evaluation/summary.json").write_text(json.dumps(summary,indent=2)+"\n",encoding="utf8")
+    (output/"raw.jsonl").write_text("".join(json.dumps(r)+"\n" for r in rows),encoding="utf8")
+    (output/"summary.json").write_text(json.dumps(summary,indent=2)+"\n",encoding="utf8")
     print(summary)
 
 
 if __name__=="__main__":
-    asyncio.run(main())
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output-dir", type=Path, default=Path("evaluation/v25/regression"))
+    args = parser.parse_args()
+    if args.output_dir.resolve() == Path("evaluation").resolve():
+        parser.error("Preserve the V2.0 baseline")
+    asyncio.run(main(args.output_dir))

@@ -55,3 +55,9 @@ FastAPI GET /health 检查进程，POST /stream 只接收 Java 传递的服务�
 |create_repair_order|draft UUID|服务端确认后返回 orderId|
 
 V1 兼容入口 POST /ai/analyze 和 /rag/analyze 使用 equipmentId 查询参数和 text/plain 描述，成功返回 analysisResult、analysisId，RAG 另返回 sources。POST /ai/{analysisId}/create-work-order 按分析记录幂等。仅管理员可 POST /knowledge-vector/rebuild，该接口重建整个 V1 向量表，禁止对现有业务库随意执行。
+
+## V2.5 维修反馈
+
+- GET /work-order/{id}/feedback 读取状态，无记录返回空对象。维修员或管理员 POST 同一路径，提交 cause（1–240 字符）和 solution（1–500 字符）。仅限已完成、有处理结果的工单，每单一次。
+- 管理员 PUT /work-order/{id}/feedback/review，decision 取 VERIFIED、REJECTED 或 REVOKED。待审核可通过或驳回，已通过可撤销，禁止自审。状态冲突业务码 409。历史工具仅在核验有效且设备匹配时返回 verifiedCause、verifiedSolution。
+- SSE identify 带 plan 与 planner，observe 带 tools 和 ok，assess 检查后续条件。result.report 可含 experience 和 evidence_map。回执核对走 Java 的 /internal/receipt，仅限短授权。
